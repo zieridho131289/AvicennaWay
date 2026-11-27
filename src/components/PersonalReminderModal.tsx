@@ -14,6 +14,7 @@ interface PersonalReminderModalProps {
   onClose: () => void;
   onReminderSent: (teacherId: string) => void;
   coordinatorName: string;
+  adminWhatsAppNumber?: string;
 }
 
 export const PersonalReminderModal: React.FC<PersonalReminderModalProps> = ({
@@ -21,6 +22,7 @@ export const PersonalReminderModal: React.FC<PersonalReminderModalProps> = ({
   onClose,
   onReminderSent,
   coordinatorName,
+  adminWhatsAppNumber,
 }) => {
   const [tone, setTone] = useState<ReminderTone>('friendly');
   const [customNote, setCustomNote] = useState<string>('');
@@ -35,7 +37,8 @@ export const PersonalReminderModal: React.FC<PersonalReminderModalProps> = ({
     teacher,
     coordinatorName,
     tone,
-    customNote
+    customNote,
+    adminWhatsAppNumber
   );
 
   const waUrl = createWhatsAppUrl(teacher.phoneNumber, messageText);

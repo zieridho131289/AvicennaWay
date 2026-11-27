@@ -3,19 +3,28 @@ import {
   DEFAULT_AVICENNA_VALUES,
   DEFAULT_SCHOOL_IDENTITY,
   DEFAULT_SHEETS_CONFIG,
+  INITIAL_REGISTERED_ADMINS,
   INITIAL_SCHEDULE_SETTINGS,
   INITIAL_TEACHERS,
 } from '../data/mockData';
 import {
   AdminSession,
   AvicennaValueItem,
+  DatedDailyLogEntry,
   DayOfWeek,
   GoogleSheetsConfig,
   HabitItem,
+  RegisteredAdmin,
   ReminderScheduleSettings,
   SchoolIdentity,
   TeacherStaff,
 } from '../types';
+import {
+  formatLocalDateISO,
+  getDayNameIndonesian,
+  getTodayDateISO,
+  toDayOfWeekOrNull,
+} from '../utils/calendarStats';
 
 const TEACHERS_STORAGE_KEY = 'avicenna_way_teachers_v2';
 const SETTINGS_STORAGE_KEY = 'avicenna_way_settings_v2';
@@ -24,6 +33,7 @@ const HABITS_STORAGE_KEY = 'avicenna_7_habits_v1';
 const SHEETS_CONFIG_KEY = 'avicenna_sheets_config_v1';
 const ADMIN_SESSION_KEY = 'avicenna_admin_session_v1';
 const SCHOOL_IDENTITY_KEY = 'avicenna_school_identity_v1';
+const REGISTERED_ADMINS_KEY = 'avicenna_registered_admins_v2';
 
 // SCHOOL IDENTITY
 export function getStoredSchoolIdentity(): SchoolIdentity {
@@ -51,11 +61,12 @@ export function saveSchoolIdentity(identity: SchoolIdentity): void {
 export function getStoredTeachers(): TeacherStaff[] {
   try {
     const raw = localStorage.getItem(TEACHERS_STORAGE_KEY);
-    if (!raw) {
+    if (raw === null) {
       localStorage.setItem(TEACHERS_STORAGE_KEY, JSON.stringify(INITIAL_TEACHERS));
       return INITIAL_TEACHERS;
     }
-    return JSON.parse(raw) as TeacherStaff[];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TeacherStaff[]) : INITIAL_TEACHERS;
   } catch (e) {
     console.error('Failed to load teachers from storage', e);
     return INITIAL_TEACHERS;
@@ -74,11 +85,12 @@ export function saveTeachers(teachers: TeacherStaff[]): void {
 export function getStoredAvicennaValues(): AvicennaValueItem[] {
   try {
     const raw = localStorage.getItem(VALUES_STORAGE_KEY);
-    if (!raw) {
+    if (raw === null) {
       localStorage.setItem(VALUES_STORAGE_KEY, JSON.stringify(DEFAULT_AVICENNA_VALUES));
       return DEFAULT_AVICENNA_VALUES;
     }
-    return JSON.parse(raw) as AvicennaValueItem[];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AvicennaValueItem[]) : DEFAULT_AVICENNA_VALUES;
   } catch (e) {
     return DEFAULT_AVICENNA_VALUES;
   }
@@ -123,11 +135,12 @@ export function deleteAvicennaValue(id: string): AvicennaValueItem[] {
 export function getStoredHabits(): HabitItem[] {
   try {
     const raw = localStorage.getItem(HABITS_STORAGE_KEY);
-    if (!raw) {
+    if (raw === null) {
       localStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(DEFAULT_7_HABITS));
       return DEFAULT_7_HABITS;
     }
-    return JSON.parse(raw) as HabitItem[];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as HabitItem[]) : DEFAULT_7_HABITS;
   } catch (e) {
     return DEFAULT_7_HABITS;
   }
@@ -190,6 +203,29 @@ export function saveSheetsConfig(config: GoogleSheetsConfig): void {
   }
 }
 
+// REGISTERED ADMINS
+export function getStoredRegisteredAdmins(): RegisteredAdmin[] {
+  try {
+    const raw = localStorage.getItem(REGISTERED_ADMINS_KEY);
+    if (!raw) {
+      localStorage.setItem(REGISTERED_ADMINS_KEY, JSON.stringify(INITIAL_REGISTERED_ADMINS));
+      return INITIAL_REGISTERED_ADMINS;
+    }
+    const parsed = JSON.parse(raw) as RegisteredAdmin[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_REGISTERED_ADMINS;
+  } catch (e) {
+    return INITIAL_REGISTERED_ADMINS;
+  }
+}
+
+export function saveRegisteredAdmins(admins: RegisteredAdmin[]): void {
+  try {
+    localStorage.setItem(REGISTERED_ADMINS_KEY, JSON.stringify(admins));
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 // ADMIN SESSION
 export function getStoredAdminSession(): AdminSession {
   try {
@@ -199,7 +235,7 @@ export function getStoredAdminSession(): AdminSession {
         isLoggedIn: false,
         adminName: '',
         adminEmail: '',
-        authMethod: 'pin',
+        authMethod: 'google',
       };
     }
     return JSON.parse(raw) as AdminSession;
@@ -208,7 +244,7 @@ export function getStoredAdminSession(): AdminSession {
       isLoggedIn: false,
       adminName: '',
       adminEmail: '',
-      authMethod: 'pin',
+      authMethod: 'google',
     };
   }
 }
@@ -243,10 +279,32 @@ export function saveSettings(settings: ReminderScheduleSettings): void {
   }
 }
 
-// SUBMIT DAILY LOG (Includes 7 Habits)
+const WA_GATEWAY_TOKEN_KEY = 'avicenna_wa_gateway_secret_v1';
+
+export function getStoredWaGatewayToken(): string {
+  try {
+    return localStorage.getItem(WA_GATEWAY_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveWaGatewayToken(token: string): void {
+  try {
+    if (token.trim()) {
+      localStorage.setItem(WA_GATEWAY_TOKEN_KEY, token.trim());
+    } else {
+      localStorage.removeItem(WA_GATEWAY_TOKEN_KEY);
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+// SUBMIT DAILY LOG (Supports Calendar Date YYYY-MM-DD or DayOfWeek + 7 Habits)
 export function submitDailyLog(
   teacherId: string,
-  day: DayOfWeek,
+  selectedDateOrDay: string,
   characterValue: string,
   habitValue: string,
   reflection: string,
@@ -254,25 +312,56 @@ export function submitDailyLog(
 ): TeacherStaff[] {
   const current = getStoredTeachers();
   const now = new Date();
-  const timeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const timeStr = `${formatLocalDateISO(now)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const isIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(selectedDateOrDay);
 
   const updated = current.map((t) => {
     if (t.id === teacherId) {
-      return {
-        ...t,
-        days: {
-          ...t.days,
-          [day]: {
-            day,
-            date: now.toISOString().split('T')[0],
+      let targetDate = selectedDateOrDay;
+      if (!isIsoDate) {
+        const legacyDay = selectedDateOrDay as DayOfWeek;
+        targetDate = t.days?.[legacyDay]?.date || getTodayDateISO();
+      }
+      const dayLabel = getDayNameIndonesian(targetDate);
+      const dayOfWeek = toDayOfWeekOrNull(targetDate);
+
+      const newDatedEntry: DatedDailyLogEntry = {
+        date: targetDate,
+        dayLabel,
+        isFilled: true,
+        filledAt: timeStr,
+        characterValue,
+        habitValue,
+        reflection,
+        notes,
+      };
+
+      const nextDailyLogs: Record<string, DatedDailyLogEntry> = {
+        ...(t.dailyLogs || {}),
+        [targetDate]: newDatedEntry,
+      };
+
+      const nextDays = { ...t.days };
+      if (dayOfWeek) {
+        const currentSlotDate = nextDays[dayOfWeek]?.date || '2026-11-09';
+        if (targetDate >= currentSlotDate) {
+          nextDays[dayOfWeek] = {
+            day: dayOfWeek,
+            date: targetDate,
             isFilled: true,
             filledAt: timeStr,
             characterValue,
             habitValue,
             reflection,
             notes,
-          },
-        },
+          };
+        }
+      }
+
+      return {
+        ...t,
+        days: nextDays,
+        dailyLogs: nextDailyLogs,
       };
     }
     return t;
@@ -323,5 +412,6 @@ export function resetToDefaultData(): TeacherStaff[] {
   localStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(DEFAULT_7_HABITS));
   localStorage.setItem(SHEETS_CONFIG_KEY, JSON.stringify(DEFAULT_SHEETS_CONFIG));
   localStorage.setItem(SCHOOL_IDENTITY_KEY, JSON.stringify(DEFAULT_SCHOOL_IDENTITY));
+  localStorage.setItem(REGISTERED_ADMINS_KEY, JSON.stringify(INITIAL_REGISTERED_ADMINS));
   return INITIAL_TEACHERS;
 }

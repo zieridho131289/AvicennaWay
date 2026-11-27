@@ -11,6 +11,17 @@ export interface DailyLogDayStatus {
   notes?: string;
 }
 
+export interface DatedDailyLogEntry {
+  date: string; // YYYY-MM-DD
+  dayLabel: string; // Senin, Selasa, Rabu, Kamis, Jumat, Sabtu, Minggu
+  isFilled: boolean;
+  filledAt?: string;
+  characterValue?: string;
+  habitValue?: string; // 7 Habits
+  reflection?: string;
+  notes?: string;
+}
+
 export type SchoolUnit = 'SD Avicenna' | 'SMP Avicenna' | 'SMA Avicenna' | 'Staf & Operasional';
 
 export interface TeacherStaff {
@@ -23,6 +34,7 @@ export interface TeacherStaff {
   email: string;
   avatarUrl?: string;
   days: Record<DayOfWeek, DailyLogDayStatus>;
+  dailyLogs?: Record<string, DatedDailyLogEntry>; // Keyed by YYYY-MM-DD
   lastReminderSentAt?: string;
   lastAppreciationSentAt?: string;
 }
@@ -44,6 +56,11 @@ export interface ReminderScheduleSettings {
   schoolName: string;
   schoolCoordinatorName: string;
   coordinatorContact: string;
+  adminWhatsAppNumber?: string;
+  adminWhatsAppName?: string;
+  autoSendAdminSummary?: boolean;
+  whatsappGatewayUrl?: string;
+  lastAutoReminderDate?: string;
 }
 
 export interface SchoolIdentity {
@@ -81,13 +98,26 @@ export interface GoogleSheetsConfig {
   sheetName: string;
   lastSyncedAt?: string;
   autoSyncOnSubmit: boolean;
+  appsScriptWebAppUrl?: string;
+}
+
+export interface RegisteredAdmin {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  isDummy: boolean;
+  isActive: boolean;
+  addedAt: string;
+  addedBy?: string;
 }
 
 export interface AdminSession {
   isLoggedIn: boolean;
   adminName: string;
   adminEmail: string;
-  authMethod: 'google' | 'pin';
+  authMethod: 'google' | 'registered_email';
+  isDummySession?: boolean;
   loginTimestamp?: string;
 }
 

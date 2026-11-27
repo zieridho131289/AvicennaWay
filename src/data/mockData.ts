@@ -2,6 +2,7 @@ import {
   AvicennaValueItem,
   GoogleSheetsConfig,
   HabitItem,
+  RegisteredAdmin,
   ReminderScheduleSettings,
   SchoolIdentity,
   TeacherStaff,
@@ -101,10 +102,11 @@ export const DEFAULT_7_HABITS: HabitItem[] = [
 
 export const DEFAULT_SHEETS_CONFIG: GoogleSheetsConfig = {
   connected: false,
-  spreadsheetId: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms',
-  spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit',
-  sheetName: 'DailyLog_AvicennaWay',
+  spreadsheetId: '',
+  spreadsheetUrl: '',
+  sheetName: 'Master_User_Guru',
   autoSyncOnSubmit: true,
+  appsScriptWebAppUrl: '',
 };
 
 export const INITIAL_TEACHERS: TeacherStaff[] = [
@@ -536,4 +538,63 @@ export const INITIAL_SCHEDULE_SETTINGS: ReminderScheduleSettings = {
   schoolName: 'Sekolah Avicenna Leadership',
   schoolCoordinatorName: 'Dr. Irwan Syahputra (Koordinator Avicenna Way)',
   coordinatorContact: '081211223344',
+  adminWhatsAppNumber: '081211223344',
+  adminWhatsAppName: 'Admin Utama Avicenna',
+  autoSendAdminSummary: true,
 };
+
+export const INITIAL_REGISTERED_ADMINS: RegisteredAdmin[] = [
+  {
+    id: 'zieridho13_gmail_com',
+    email: 'zieridho13@gmail.com',
+    name: 'Admin Utama (@zieridho13)',
+    role: 'Super Admin & Pengembang',
+    isDummy: false,
+    isActive: true,
+    addedAt: '2026-11-12',
+    addedBy: 'system',
+  },
+];
+
+export const DUMMY_ADMIN_TEMPLATES: RegisteredAdmin[] = [
+  {
+    id: 'admin_utama_avicenna_sch_id',
+    email: 'admin.utama@avicenna.sch.id',
+    name: 'Admin Utama Sekolah (Dummy)',
+    role: 'Admin Utama Operasional',
+    isDummy: true,
+    isActive: true,
+    addedAt: '2026-11-12',
+    addedBy: 'zieridho13@gmail.com',
+  },
+  {
+    id: 'kepsek_dummy_avicenna_sch_id',
+    email: 'kepsek.dummy@avicenna.sch.id',
+    name: 'Dr. Irwan Syahputra, M.Pd. (Dummy)',
+    role: 'Kepala Sekolah & Koordinator',
+    isDummy: true,
+    isActive: true,
+    addedAt: '2026-11-12',
+    addedBy: 'zieridho13@gmail.com',
+  },
+  {
+    id: 'koordinator_dummy_avicenna_sch_id',
+    email: 'koordinator.dummy@avicenna.sch.id',
+    name: 'Koordinator Avicenna Way (Dummy)',
+    role: 'Koordinator Karakter & 7 Habits',
+    isDummy: true,
+    isActive: true,
+    addedAt: '2026-11-12',
+    addedBy: 'zieridho13@gmail.com',
+  },
+  {
+    id: 'operator_dummy_avicenna_sch_id',
+    email: 'operator.dummy@avicenna.sch.id',
+    name: 'Operator Database Sekolah (Dummy)',
+    role: 'Admin Operator Spreadsheet',
+    isDummy: true,
+    isActive: true,
+    addedAt: '2026-11-12',
+    addedBy: 'zieridho13@gmail.com',
+  },
+];

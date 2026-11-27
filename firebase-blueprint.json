@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "SchoolIdentity": {
+      "title": "SchoolIdentity",
+      "description": "School branding, leadership metadata, and hero banner image configuration.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "tagline": { "type": "string", "maxLength": 300 },
+        "logoInitial": { "type": "string", "maxLength": 10 },
+        "academicYear": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "website": { "type": "string", "maxLength": 200 },
+        "principalName": { "type": "string", "maxLength": 150 },
+        "principalNip": { "type": "string", "maxLength": 80 },
+        "principalTitle": { "type": "string", "maxLength": 150 },
+        "heroImageUrl": { "type": "string", "maxLength": 750000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "tagline", "logoInitial", "academicYear", "principalName"]
+    },
+    "ScheduleSettings": {
+      "title": "ScheduleSettings",
+      "description": "Daily WhatsApp reminder and weekly resume schedule configuration.",
+      "type": "object",
+      "properties": {
+        "autoReminderDaily": { "type": "boolean" },
+        "dailyReminderTime": { "type": "string", "maxLength": 20 },
+        "autoWeeklyResume": { "type": "boolean" },
+        "weeklyResumeDay": { "type": "string", "enum": ["Jumat", "Sabtu"] },
+        "weeklyResumeTime": { "type": "string", "maxLength": 20 },
+        "schoolName": { "type": "string", "maxLength": 200 },
+        "schoolCoordinatorName": { "type": "string", "maxLength": 200 },
+        "coordinatorContact": { "type": "string", "maxLength": 50 },
+        "adminWhatsAppNumber": { "type": "string", "maxLength": 50 },
+        "adminWhatsAppName": { "type": "string", "maxLength": 150 },
+        "autoSendAdminSummary": { "type": "boolean" },
+        "whatsappGatewayUrl": { "type": "string", "maxLength": 500 },
+        "lastAutoReminderDate": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["autoReminderDaily", "dailyReminderTime", "autoWeeklyResume", "weeklyResumeDay", "weeklyResumeTime"]
+    },
+    "SheetsConfig": {
+      "title": "SheetsConfig",
+      "description": "Connected Master Google Spreadsheet metadata and optional Apps Script Web App URL.",
+      "type": "object",
+      "properties": {
+        "connected": { "type": "boolean" },
+        "spreadsheetId": { "type": "string", "maxLength": 200 },
+        "spreadsheetUrl": { "type": "string", "maxLength": 500 },
+        "sheetName": { "type": "string", "maxLength": 120 },
+        "lastSyncedAt": { "type": "string", "maxLength": 100 },
+        "autoSyncOnSubmit": { "type": "boolean" },
+        "appsScriptWebAppUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["connected", "spreadsheetId", "spreadsheetUrl", "sheetName", "autoSyncOnSubmit"]
+    },
+    "AvicennaValue": {
+      "title": "AvicennaValue",
+      "description": "Core Avicenna Way character value option for daily logbook.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 500 },
+        "color": { "type": "string", "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "name", "description", "color", "isActive"]
+    },
+    "HabitItem": {
+      "title": "HabitItem",
+      "description": "7 Habits character habit option for daily logbook.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "habitNumber": { "type": "number" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 500 },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "habitNumber", "name", "description", "isActive"]
+    },
+    "TeacherPublic": {
+      "title": "TeacherPublic",
+      "description": "Public teacher profile (no PII) and weekly daily log completion state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "nip": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "maxLength": 180 },
+        "unit": { "type": "string", "enum": ["SD Avicenna", "SMP Avicenna", "SMA Avicenna", "Staf & Operasional"] },
+        "avatarUrl": { "type": "string", "maxLength": 250000 },
+        "days": { "type": "object" },
+        "dailyLogs": { "type": "object" },
+        "lastReminderSentAt": { "type": "string", "maxLength": 100 },
+        "lastAppreciationSentAt": { "type": "string", "maxLength": 100 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "nip", "role", "unit", "days", "isActive"]
+    },
+    "TeacherPrivate": {
+      "title": "TeacherPrivate",
+      "description": "Isolated PII (WhatsApp phone number and email) for teachers, accessible only by verified admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phoneNumber": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "phoneNumber", "email"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin UID registry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "name": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["email", "role"]
+    },
+    "RegisteredAdmin": {
+      "title": "RegisteredAdmin",
+      "description": "Email accounts registered to access Admin Utama menu, synchronized between Firebase and Master Google Spreadsheet.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "isDummy": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "addedAt": { "type": "string", "maxLength": 100 },
+        "addedBy": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "email", "name", "role", "isActive", "addedAt"]
+    },
+    "AdminEmailHash": {
+      "title": "AdminEmailHash",
+      "description": "Non-PII SHA-256 hash lookup record allowing client login verification without exposing admin email addresses.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "isDummy": { "type": "boolean" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "name", "role", "isActive"]
+    }
+  },
+  "firestore": {
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/SchoolIdentity" },
+      "description": "Singleton configuration documents: school_identity, schedule_settings, sheets_config."
+    },
+    "/avicenna_values/{valueId}": {
+      "schema": { "$ref": "#/entities/AvicennaValue" },
+      "description": "Configurable list of Avicenna Way core character values."
+    },
+    "/seven_habits/{habitId}": {
+      "schema": { "$ref": "#/entities/HabitItem" },
+      "description": "Configurable list of 7 Habits items."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherPublic" },
+      "description": "Public teacher identity and weekly daily log completion status."
+    },
+    "/teachers_private/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherPrivate" },
+      "description": "Restricted PII contact details (WhatsApp phone number & school email) for admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Explicit admin roles for Firestore security checks."
+    },
+    "/admin_accounts/{adminId}": {
+      "schema": { "$ref": "#/entities/RegisteredAdmin" },
+      "description": "Registered Admin Utama email accounts (PII-protected, synced with Master Spreadsheet)."
+    },
+    "/admin_email_hashes/{hashId}": {
+      "schema": { "$ref": "#/entities/AdminEmailHash" },
+      "description": "SHA-256 hash index for verifying registered admin emails on login without exposing PII."
+    }
+  }
+}

@@ -1,33 +1,40 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Award,
   BellRing,
-  BookOpen,
-  Building2,
-  CheckCircle2,
+  ChevronDown,
+  Clock,
   FileSpreadsheet,
-  Home,
   Lock,
   LogOut,
   School,
-  Shield,
-  ShieldAlert,
   ShieldCheck,
   Sliders,
-  TrendingUp,
-  User,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { AdminSession, SchoolIdentity } from '../types';
 
+export type NavTab =
+  | 'home'
+  | 'resume'
+  | 'input'
+  | 'personal'
+  | 'staff'
+  | 'schedule'
+  | 'values'
+  | 'sheets'
+  | 'identity'
+  | 'admins';
+
 interface NavbarProps {
-  activeTab: 'home' | 'resume' | 'input' | 'personal' | 'staff' | 'schedule' | 'values' | 'sheets' | 'identity';
-  setActiveTab: (tab: 'home' | 'resume' | 'input' | 'personal' | 'staff' | 'schedule' | 'values' | 'sheets' | 'identity') => void;
+  activeTab: NavTab;
+  setActiveTab: (tab: NavTab) => void;
   onOpenBatchReminder: () => void;
   onOpenAdminModal: () => void;
   adminSession: AdminSession;
   schoolIdentity: SchoolIdentity;
   incompleteCount: number;
+  isGoogleCloudAuthed?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -38,239 +45,271 @@ export const Navbar: React.FC<NavbarProps> = ({
   adminSession,
   schoolIdentity,
   incompleteCount,
+  isGoogleCloudAuthed,
 }) => {
   const isAdmin = adminSession.isLoggedIn;
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setAdminMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const navLinkClass = (isActive: boolean) =>
+    `text-sm transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 ${
+      isActive
+        ? 'border-emerald-700 text-slate-900 font-semibold'
+        : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+    }`;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-4 h-16">
-          {/* Zone 1: Wordmark & School Branding */}
-          <div
+        <div className="flex items-center justify-between gap-8 h-14">
+          {/* Zone 1: Single-line School Brand Wordmark */}
+          <button
+            type="button"
             onClick={() => setActiveTab('home')}
-            className="flex items-center gap-2.5 shrink-0 cursor-pointer group"
+            className="flex items-center gap-2.5 shrink-0 text-left group focus:outline-none"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-700 to-teal-800 flex items-center justify-center text-white shadow-xs font-bold text-sm tracking-tight transition-transform group-hover:scale-105">
+            <span className="w-8 h-8 rounded-lg bg-emerald-800 text-white flex items-center justify-center font-bold text-xs tracking-tight shrink-0">
               {schoolIdentity.logoInitial || 'AW'}
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 leading-tight">
-                {schoolIdentity.name || 'Avicenna Way'}
-              </span>
-              <span className="text-[10px] text-slate-500 hidden sm:inline truncate max-w-[220px]">
-                Daily Log &amp; 7 Habits Reminder
-              </span>
-            </div>
-          </div>
+            </span>
+            <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 whitespace-nowrap truncate max-w-[180px] sm:max-w-[260px]">
+              {schoolIdentity.name || 'Avicenna Way'}
+            </span>
+          </button>
 
-          {/* Zone 2: Navigation Links (Clean Single-Line Controls) */}
-          <nav className="hidden lg:flex items-center gap-4 text-xs font-medium text-slate-600">
-            {/* GURU & PUBLIC USER TABS */}
-            <button
-              onClick={() => setActiveTab('home')}
-              className={`flex items-center gap-1.5 py-1.5 px-2 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === 'home'
-                  ? 'bg-emerald-50 text-emerald-800 font-bold'
-                  : 'hover:text-slate-900 hover:bg-slate-100/70'
-              }`}
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span>Halaman Utama</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('resume')}
-              className={`flex items-center gap-1.5 py-1.5 px-2 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === 'resume'
-                  ? 'bg-emerald-50 text-emerald-800 font-bold'
-                  : 'hover:text-slate-900 hover:bg-slate-100/70'
-              }`}
-            >
-              <Award className="w-3.5 h-3.5" />
-              <span>Resume Mingguan</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('input')}
-              className={`flex items-center gap-1.5 py-1.5 px-2 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === 'input'
-                  ? 'bg-emerald-50 text-emerald-800 font-bold'
-                  : 'hover:text-slate-900 hover:bg-slate-100/70'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Isi Logbook</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('personal')}
-              className={`flex items-center gap-1.5 py-1.5 px-2 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === 'personal'
-                  ? 'bg-emerald-50 text-emerald-800 font-bold'
-                  : 'hover:text-slate-900 hover:bg-slate-100/70'
-              }`}
-            >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>Progress Pengisian Guru</span>
-            </button>
-
-            {/* ADMIN-ONLY EXCLUSIVE TABS */}
-            {isAdmin && (
-              <>
-                <div className="h-4 w-px bg-slate-200 mx-1" />
-
-                <button
-                  onClick={() => setActiveTab('identity')}
-                  className={`flex items-center gap-1.5 py-1.5 px-2 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                    activeTab === 'identity'
-                      ? 'bg-emerald-50 text-emerald-800 font-bold'
-                      : 'text-amber-800 hover:bg-amber-50'
-                  }`}
-                  title="Setting Identitas Sekolah (Khusus Admin)"
-                >
-                  <School className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Identitas Sekolah</span>
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('values')}
-                  className={`flex items-center gap-1.5 py-1.5 px-2 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                    activeTab === 'values'
-                      ? 'bg-emerald-50 text-emerald-800 font-bold'
-                      : 'text-amber-800 hover:bg-amber-50'
-                  }`}
-                  title="Kelola Nilai Utama & 7 Habits (Khusus Admin)"
-                >
-                  <Sliders className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Nilai &amp; Habits</span>
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('sheets')}
-                  className={`flex items-center gap-1.5 py-1.5 px-2 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                    activeTab === 'sheets'
-                      ? 'bg-emerald-50 text-emerald-800 font-bold'
-                      : 'text-amber-800 hover:bg-amber-50'
-                  }`}
-                  title="Integrasi Google Sheets (Khusus Admin)"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>Spreadsheet</span>
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('staff')}
-                  className={`flex items-center gap-1.5 py-1.5 px-2 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                    activeTab === 'staff'
-                      ? 'bg-emerald-50 text-emerald-800 font-bold'
-                      : 'text-amber-800 hover:bg-amber-50'
-                  }`}
-                  title="Kelola Kontak Guru & WA (Khusus Admin)"
-                >
-                  <Users className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>Kontak WA</span>
-                </button>
-              </>
-            )}
-          </nav>
-
-          {/* Zone 3: Role Switcher & Action CTA */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            {/* Admin Badge or Login Button */}
+          {/* Zone 2: Minimalist 4-Link Navigation */}
+          <nav className="hidden md:flex items-center gap-7">
             <button
               type="button"
-              onClick={onOpenAdminModal}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shadow-2xs ${
-                isAdmin
-                  ? 'bg-emerald-50 text-emerald-900 border border-emerald-300 hover:bg-emerald-100'
-                  : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300'
-              }`}
+              onClick={() => setActiveTab('home')}
+              className={navLinkClass(activeTab === 'home')}
             >
-              {isAdmin ? (
-                <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                  <span className="hidden sm:inline">Admin Utama</span>
-                  <span className="text-[10px] bg-emerald-200 text-emerald-900 px-1.5 py-0.2 rounded font-mono">
-                    Full Akses
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Lock className="w-3.5 h-3.5 text-slate-500" />
-                  <span className="hidden sm:inline">Login Admin</span>
-                  <span className="sm:hidden">Admin</span>
-                </>
-              )}
+              Beranda
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('resume')}
+              className={navLinkClass(activeTab === 'resume')}
+            >
+              Resume
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('input')}
+              className={navLinkClass(activeTab === 'input')}
+            >
+              Isi Logbook
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('personal')}
+              className={navLinkClass(activeTab === 'personal')}
+            >
+              Progress Guru
+            </button>
+          </nav>
 
-            {/* Admin-only Reminder Massal Action */}
-            {isAdmin && (
-              <button
-                onClick={onOpenBatchReminder}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-xs transition-colors whitespace-nowrap shrink-0"
-              >
-                <BellRing className="w-3.5 h-3.5" />
-                <span>Reminder WA</span>
-                {incompleteCount > 0 && (
-                  <span className="px-1.5 py-0.2 bg-emerald-900/60 rounded text-[10px] font-mono tabular-nums">
-                    {incompleteCount}
-                  </span>
+          {/* Zone 3: Single Clean Admin Control */}
+          <div className="relative flex items-center shrink-0" ref={menuRef}>
+            {isAdmin ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setAdminMenuOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Menu Admin</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-emerald-700 transition-transform ${
+                      adminMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {adminMenuOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl border border-slate-200 shadow-lg py-1.5 z-50 text-xs">
+                    <div className="px-3.5 py-2 border-b border-slate-100">
+                      <div className="font-semibold text-slate-900 truncate">
+                        {adminSession.adminName || 'Admin Utama'}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {isGoogleCloudAuthed
+                          ? 'Cloud & Spreadsheet Aktif'
+                          : 'Mode PIN Lokal (Belum Sync Google)'}
+                      </div>
+                    </div>
+
+                    <div className="py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMenuOpen(false);
+                          setActiveTab('identity');
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
+                      >
+                        <School className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Identitas &amp; Foto Sekolah</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMenuOpen(false);
+                          setActiveTab('staff');
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
+                      >
+                        <Users className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Data &amp; Kontak WA Guru</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMenuOpen(false);
+                          setActiveTab('values');
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
+                      >
+                        <Sliders className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Nilai Avicenna &amp; 7 Habits</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMenuOpen(false);
+                          setActiveTab('sheets');
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>Master Google Spreadsheet</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMenuOpen(false);
+                          setActiveTab('admins');
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
+                      >
+                        <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>Email Admin &amp; Akun Dummy</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMenuOpen(false);
+                          setActiveTab('schedule');
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Jadwal WA Otomatis &amp; No. Admin</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMenuOpen(false);
+                          onOpenBatchReminder();
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-emerald-800 font-medium hover:bg-emerald-50 flex items-center justify-between"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <BellRing className="w-3.5 h-3.5 text-emerald-700" />
+                          <span>WA Otomatis Harian &amp; Massal</span>
+                        </span>
+                        {incompleteCount > 0 && (
+                          <span className="font-mono text-[11px] font-bold text-emerald-700 tabular-nums">
+                            {incompleteCount}
+                          </span>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="border-t border-slate-100 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminMenuOpen(false);
+                          onOpenAdminModal();
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-slate-600 hover:bg-slate-50 flex items-center gap-2.5"
+                      >
+                        <LogOut className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Akun &amp; Sesi Admin</span>
+                      </button>
+                    </div>
+                  </div>
                 )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAdminModal}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Lock className="w-3.5 h-3.5 text-slate-400" />
+                <span>Login Admin</span>
               </button>
             )}
           </div>
         </div>
       </div>
 
-      {/* Mobile nav bar with role filtering */}
-      <div className="lg:hidden flex items-center justify-around border-t border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-600 overflow-x-auto gap-1">
+      {/* Minimalist Mobile Nav Bar */}
+      <div className="md:hidden flex items-center justify-around border-t border-slate-100 bg-white px-2 py-1.5 text-xs text-slate-500">
         <button
+          type="button"
           onClick={() => setActiveTab('home')}
-          className={`px-2 py-1 whitespace-nowrap rounded ${activeTab === 'home' ? 'text-emerald-700 font-bold bg-white' : ''}`}
+          className={`px-2.5 py-1 whitespace-nowrap ${
+            activeTab === 'home' ? 'text-emerald-800 font-semibold' : ''
+          }`}
         >
           Beranda
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('resume')}
-          className={`px-2 py-1 whitespace-nowrap rounded ${activeTab === 'resume' ? 'text-emerald-700 font-bold bg-white' : ''}`}
+          className={`px-2.5 py-1 whitespace-nowrap ${
+            activeTab === 'resume' ? 'text-emerald-800 font-semibold' : ''
+          }`}
         >
           Resume
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('input')}
-          className={`px-2 py-1 whitespace-nowrap rounded ${activeTab === 'input' ? 'text-emerald-700 font-bold bg-white' : ''}`}
+          className={`px-2.5 py-1 whitespace-nowrap ${
+            activeTab === 'input' ? 'text-emerald-800 font-semibold' : ''
+          }`}
         >
-          Isi Log
+          Isi Logbook
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('personal')}
-          className={`px-2 py-1 whitespace-nowrap rounded ${activeTab === 'personal' ? 'text-emerald-700 font-bold bg-white' : ''}`}
+          className={`px-2.5 py-1 whitespace-nowrap ${
+            activeTab === 'personal' ? 'text-emerald-800 font-semibold' : ''
+          }`}
         >
-          Progress Guru
+          Progress
         </button>
-
-        {isAdmin && (
-          <>
-            <button
-              onClick={() => setActiveTab('identity')}
-              className={`px-2 py-1 whitespace-nowrap rounded text-amber-800 ${activeTab === 'identity' ? 'font-bold bg-white' : ''}`}
-            >
-              Identitas
-            </button>
-            <button
-              onClick={() => setActiveTab('values')}
-              className={`px-2 py-1 whitespace-nowrap rounded text-amber-800 ${activeTab === 'values' ? 'font-bold bg-white' : ''}`}
-            >
-              Nilai &amp; Habits
-            </button>
-            <button
-              onClick={() => setActiveTab('sheets')}
-              className={`px-2 py-1 whitespace-nowrap rounded text-amber-800 ${activeTab === 'sheets' ? 'font-bold bg-white' : ''}`}
-            >
-              Sheets
-            </button>
-          </>
-        )}
       </div>
     </header>
   );

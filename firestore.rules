@@ -1,0 +1,272 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Reusable Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function emailToAdminId(email) {
+      return email.lower().replace('[^a-z0-9_-]', '_');
+    }
+
+    function isRegisteredEmailAdmin() {
+      return request.auth.token.email is string &&
+             exists(/databases/$(database)/documents/admin_accounts/$(emailToAdminId(request.auth.token.email))) &&
+             get(/databases/$(database)/documents/admin_accounts/$(emailToAdminId(request.auth.token.email))).data.isActive == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'zieridho13@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        isRegisteredEmailAdmin()
+      );
+    }
+
+    // Entity Validators
+    function isValidSchoolIdentity(data) {
+      return data.keys().hasAll(['name', 'tagline', 'logoInitial', 'academicYear', 'principalName']) &&
+             data.keys().hasOnly([
+               'name', 'tagline', 'logoInitial', 'academicYear', 'address',
+               'phone', 'website', 'principalName', 'principalNip',
+               'principalTitle', 'heroImageUrl', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             data.tagline is string && data.tagline.size() <= 300 &&
+             data.logoInitial is string && data.logoInitial.size() >= 1 && data.logoInitial.size() <= 10 &&
+             data.academicYear is string && data.academicYear.size() <= 60 &&
+             data.principalName is string && data.principalName.size() <= 150 &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 50)) &&
+             (!('website' in data) || (data.website is string && data.website.size() <= 200)) &&
+             (!('principalNip' in data) || (data.principalNip is string && data.principalNip.size() <= 80)) &&
+             (!('principalTitle' in data) || (data.principalTitle is string && data.principalTitle.size() <= 150)) &&
+             (!('heroImageUrl' in data) || (data.heroImageUrl is string && data.heroImageUrl.size() <= 750000));
+    }
+
+    function isValidScheduleSettings(data) {
+      return data.keys().hasAll(['autoReminderDaily', 'dailyReminderTime', 'autoWeeklyResume', 'weeklyResumeDay', 'weeklyResumeTime']) &&
+             data.keys().hasOnly([
+               'autoReminderDaily', 'dailyReminderTime', 'autoWeeklyResume',
+               'weeklyResumeDay', 'weeklyResumeTime', 'schoolName',
+               'schoolCoordinatorName', 'coordinatorContact',
+               'adminWhatsAppNumber', 'adminWhatsAppName', 'autoSendAdminSummary',
+               'whatsappGatewayUrl', 'lastAutoReminderDate', 'updatedAt'
+             ]) &&
+             data.autoReminderDaily is bool &&
+             data.dailyReminderTime is string && data.dailyReminderTime.size() <= 20 &&
+             data.autoWeeklyResume is bool &&
+             data.weeklyResumeDay in ['Jumat', 'Sabtu'] &&
+             data.weeklyResumeTime is string && data.weeklyResumeTime.size() <= 20 &&
+             (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 200)) &&
+             (!('schoolCoordinatorName' in data) || (data.schoolCoordinatorName is string && data.schoolCoordinatorName.size() <= 200)) &&
+             (!('coordinatorContact' in data) || (data.coordinatorContact is string && data.coordinatorContact.size() <= 50)) &&
+             (!('adminWhatsAppNumber' in data) || (data.adminWhatsAppNumber is string && data.adminWhatsAppNumber.size() <= 50)) &&
+             (!('adminWhatsAppName' in data) || (data.adminWhatsAppName is string && data.adminWhatsAppName.size() <= 150)) &&
+             (!('autoSendAdminSummary' in data) || data.autoSendAdminSummary is bool) &&
+             (!('whatsappGatewayUrl' in data) || (data.whatsappGatewayUrl is string && data.whatsappGatewayUrl.size() <= 500)) &&
+             (!('lastAutoReminderDate' in data) || (data.lastAutoReminderDate is string && data.lastAutoReminderDate.size() <= 40));
+    }
+
+    function isValidSheetsConfig(data) {
+      return data.keys().hasAll(['connected', 'spreadsheetId', 'spreadsheetUrl', 'sheetName', 'autoSyncOnSubmit']) &&
+             data.keys().hasOnly([
+               'connected', 'spreadsheetId', 'spreadsheetUrl', 'sheetName',
+               'lastSyncedAt', 'autoSyncOnSubmit', 'appsScriptWebAppUrl', 'updatedAt'
+             ]) &&
+             data.connected is bool &&
+             data.spreadsheetId is string && data.spreadsheetId.size() <= 200 &&
+             data.spreadsheetUrl is string && data.spreadsheetUrl.size() <= 500 &&
+             data.sheetName is string && data.sheetName.size() <= 120 &&
+             data.autoSyncOnSubmit is bool &&
+             (!('lastSyncedAt' in data) || (data.lastSyncedAt is string && data.lastSyncedAt.size() <= 100)) &&
+             (!('appsScriptWebAppUrl' in data) || (data.appsScriptWebAppUrl is string && data.appsScriptWebAppUrl.size() <= 500));
+    }
+
+    function isValidAvicennaValue(data) {
+      return data.keys().hasAll(['id', 'name', 'description', 'color', 'isActive']) &&
+             data.keys().hasOnly(['id', 'name', 'description', 'color', 'isActive', 'sortOrder']) &&
+             isValidId(data.id) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.color is string && data.color.size() <= 40 &&
+             data.isActive is bool &&
+             (!('sortOrder' in data) || data.sortOrder is number);
+    }
+
+    function isValidHabitItem(data) {
+      return data.keys().hasAll(['id', 'habitNumber', 'name', 'description', 'isActive']) &&
+             data.keys().hasOnly(['id', 'habitNumber', 'name', 'description', 'isActive']) &&
+             isValidId(data.id) &&
+             data.habitNumber is number &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 180 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.isActive is bool;
+    }
+
+    function isValidTeacherPublic(data) {
+      return data.keys().hasAll(['id', 'name', 'nip', 'role', 'unit', 'days', 'isActive']) &&
+             data.keys().hasOnly([
+               'id', 'name', 'nip', 'role', 'unit', 'avatarUrl',
+               'days', 'dailyLogs', 'lastReminderSentAt', 'lastAppreciationSentAt',
+               'isActive', 'updatedAt'
+             ]) &&
+             isValidId(data.id) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 180 &&
+             data.nip is string && data.nip.size() <= 80 &&
+             data.role is string && data.role.size() <= 180 &&
+             data.unit in ['SD Avicenna', 'SMP Avicenna', 'SMA Avicenna', 'Staf & Operasional'] &&
+             data.days is map &&
+             (!('dailyLogs' in data) || (data.dailyLogs is map && data.dailyLogs.size() <= 400)) &&
+             data.isActive is bool &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 250000)) &&
+             (!('lastReminderSentAt' in data) || (data.lastReminderSentAt is string && data.lastReminderSentAt.size() <= 100)) &&
+             (!('lastAppreciationSentAt' in data) || (data.lastAppreciationSentAt is string && data.lastAppreciationSentAt.size() <= 100));
+    }
+
+    function isValidTeacherPrivate(data) {
+      return data.keys().hasAll(['id', 'phoneNumber', 'email']) &&
+             data.keys().hasOnly(['id', 'phoneNumber', 'email', 'updatedAt']) &&
+             isValidId(data.id) &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 40 &&
+             data.email is string && data.email.size() <= 200;
+    }
+
+    function isValidRegisteredAdmin(data) {
+      return data.keys().hasAll(['id', 'email', 'name', 'role', 'isActive', 'addedAt']) &&
+             data.keys().hasOnly(['id', 'email', 'name', 'role', 'isDummy', 'isActive', 'addedAt', 'addedBy']) &&
+             isValidId(data.id) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 150 &&
+             data.isActive is bool &&
+             data.addedAt is string && data.addedAt.size() <= 100 &&
+             (!('isDummy' in data) || data.isDummy is bool) &&
+             (!('addedBy' in data) || (data.addedBy is string && data.addedBy.size() <= 200));
+    }
+
+    function isValidAdminEmailHash(data) {
+      return data.keys().hasAll(['id', 'name', 'role', 'isActive']) &&
+             data.keys().hasOnly(['id', 'name', 'role', 'isDummy', 'isActive']) &&
+             isValidId(data.id) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 150 &&
+             data.isActive is bool &&
+             (!('isDummy' in data) || data.isDummy is bool);
+    }
+
+    // Test connection document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Singleton School Configs (readable across all browsers, writable only by verified Admin)
+    match /app_config/school_identity {
+      allow get: if true;
+      allow create, update: if isAdmin() && isValidSchoolIdentity(incoming());
+      allow delete: if false;
+    }
+
+    match /app_config/schedule_settings {
+      allow get: if true;
+      allow create, update: if isAdmin() && isValidScheduleSettings(incoming());
+      allow delete: if false;
+    }
+
+    match /app_config/sheets_config {
+      allow get: if true;
+      allow create, update: if isAdmin() && isValidSheetsConfig(incoming());
+      allow delete: if false;
+    }
+
+    // Core Character Values & 7 Habits (readable across all browsers, managed by Admin)
+    match /avicenna_values/{valueId} {
+      allow get: if isValidId(valueId);
+      allow list: if resource.data.isActive == true;
+      allow create: if isValidId(valueId) && isAdmin() && isValidAvicennaValue(incoming()) && incoming().id == valueId;
+      allow update: if isValidId(valueId) && isAdmin() && isValidAvicennaValue(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(valueId) && isAdmin();
+    }
+
+    match /seven_habits/{habitId} {
+      allow get: if isValidId(habitId);
+      allow list: if resource.data.isActive == true;
+      allow create: if isValidId(habitId) && isAdmin() && isValidHabitItem(incoming()) && incoming().id == habitId;
+      allow update: if isValidId(habitId) && isAdmin() && isValidHabitItem(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(habitId) && isAdmin();
+    }
+
+    // Teachers Public Profile & Weekly Log Status (NO PII)
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId);
+      allow list: if resource.data.isActive == true;
+      allow create: if isValidId(teacherId) && isAdmin() && isValidTeacherPublic(incoming()) && incoming().id == teacherId;
+      allow update: if isValidId(teacherId) && isValidTeacherPublic(incoming()) && incoming().id == existing().id && (
+        isAdmin() ||
+        (isVerifiedUser() && incoming().diff(existing()).affectedKeys().hasOnly(['days', 'dailyLogs', 'updatedAt']))
+      );
+      allow delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    // Isolated PII (Phone Number & Email) - Strictly Admin Only
+    match /teachers_private/{teacherId} {
+      allow get: if isValidId(teacherId) && isAdmin();
+      allow list: if isAdmin() && resource.data.id is string;
+      allow create: if isValidId(teacherId) && isAdmin() && isValidTeacherPrivate(incoming()) && incoming().id == teacherId;
+      allow update: if isValidId(teacherId) && isAdmin() && isValidTeacherPrivate(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    // Admin Registry (UID legacy)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Registered Admin Utama Email Accounts (PII-protected, synced with Master Spreadsheet)
+    match /admin_accounts/{adminId} {
+      allow get: if isValidId(adminId) && (
+        isAdmin() ||
+        (isVerifiedUser() && request.auth.token.email is string && adminId == emailToAdminId(request.auth.token.email))
+      );
+      allow list: if isAdmin() && resource.data.email is string;
+      allow create: if isValidId(adminId) && isAdmin() && isValidRegisteredAdmin(incoming()) && incoming().id == adminId;
+      allow update: if isValidId(adminId) && isAdmin() && isValidRegisteredAdmin(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(adminId) && isAdmin() && existing().email != 'zieridho13@gmail.com';
+    }
+
+    // Non-PII SHA-256 Email Hash Lookup for Login Verification (no email list leakage)
+    match /admin_email_hashes/{hashId} {
+      allow get: if isValidId(hashId);
+      allow list: if false;
+      allow create: if isValidId(hashId) && isAdmin() && isValidAdminEmailHash(incoming()) && incoming().id == hashId;
+      allow update: if isValidId(hashId) && isAdmin() && isValidAdminEmailHash(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(hashId) && isAdmin();
+    }
+  }
+}

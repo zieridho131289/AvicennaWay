@@ -1,6 +1,25 @@
-import React, { useState } from 'react';
-import { Award, BookOpen, Check, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Award,
+  BookOpen,
+  Calendar as CalendarIcon,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { AvicennaValueItem, DayOfWeek, HabitItem, TeacherStaff } from '../types';
+import {
+  formatIndonesianDateFull,
+  getCalendarMonthGrid,
+  getIndonesianMonthLabel,
+  getTeacherAllLogs,
+  getTeacherMonthlyRecap,
+  getTodayDateISO,
+  shiftMonthKey,
+  toDayOfWeekOrNull,
+} from '../utils/calendarStats';
 import { getCompletionStats } from '../utils/whatsapp';
 
 interface DailyLogInputModalProps {
@@ -10,14 +29,18 @@ interface DailyLogInputModalProps {
   onClose: () => void;
   onSubmitLog: (
     teacherId: string,
-    day: DayOfWeek,
+    selectedDate: string,
     characterValue: string,
     habitValue: string,
     reflection: string,
     notes?: string
   ) => void;
   initialTeacherId?: string;
+  initialDate?: string;
 }
+
+const WEEKDAY_HEADERS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const ACTIVE_WEEK_DAYS: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
 
 export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   teachers,
@@ -26,11 +49,31 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   onClose,
   onSubmitLog,
   initialTeacherId,
+  initialDate,
 }) => {
-  const [selectedTeacherId, setSelectedTeacherId] = useState<string>(
-    initialTeacherId || (teachers[0]?.id ?? '')
+  const defaultTeacherId = initialTeacherId || teachers[0]?.id || '';
+
+  const resolveInitialDate = (): string => {
+    if (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
+      return initialDate;
+    }
+    if (initialDate && ACTIVE_WEEK_DAYS.includes(initialDate as DayOfWeek)) {
+      const targetTeacher = teachers.find((t) => t.id === defaultTeacherId);
+      const slotDate = targetTeacher?.days?.[initialDate as DayOfWeek]?.date;
+      if (slotDate && /^\d{4}-\d{2}-\d{2}$/.test(slotDate)) {
+        return slotDate;
+      }
+    }
+    return getTodayDateISO();
+  };
+
+  const resolvedStartDate = resolveInitialDate();
+
+  const [selectedTeacherId, setSelectedTeacherId] = useState<string>(defaultTeacherId);
+  const [selectedDate, setSelectedDate] = useState<string>(resolvedStartDate);
+  const [calendarMonthKey, setCalendarMonthKey] = useState<string>(
+    resolvedStartDate.slice(0, 7)
   );
-  const [selectedDay, setSelectedDay] = useState<DayOfWeek>('Jumat');
   const [selectedCoreValue, setSelectedCoreValue] = useState<string>(
     avicennaValues[0]?.name || 'Leadership (Kepemimpinan)'
   );
@@ -43,15 +86,65 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
 
   const selectedTeacher = teachers.find((t) => t.id === selectedTeacherId);
   const currentStats = selectedTeacher ? getCompletionStats(selectedTeacher) : null;
-  const isDayAlreadyFilled = selectedTeacher ? selectedTeacher.days[selectedDay]?.isFilled : false;
+
+  const allTeacherLogs = useMemo(
+    () => (selectedTeacher ? getTeacherAllLogs(selectedTeacher) : {}),
+    [selectedTeacher]
+  );
+
+  const monthlyRecap = useMemo(
+    () =>
+      selectedTeacher
+        ? getTeacherMonthlyRecap(selectedTeacher, calendarMonthKey)
+        : null,
+    [selectedTeacher, calendarMonthKey]
+  );
+
+  const calendarGrid = useMemo(
+    () => getCalendarMonthGrid(calendarMonthKey),
+    [calendarMonthKey]
+  );
+
+  const existingDateEntry = allTeacherLogs[selectedDate];
+  const isDateAlreadyFilled = Boolean(existingDateEntry?.isFilled);
+  const todayISO = getTodayDateISO();
+  const activeDayOfWeek = toDayOfWeekOrNull(selectedDate);
+
+  // Sync existing entry values when teacher or selected date changes
+  useEffect(() => {
+    const existing = allTeacherLogs[selectedDate];
+    if (existing && existing.isFilled) {
+      if (existing.characterValue) {
+        setSelectedCoreValue(existing.characterValue);
+      }
+      if (existing.habitValue) {
+        setSelectedHabit(existing.habitValue);
+      }
+      setReflection(existing.reflection || '');
+      setNotes(existing.notes || '');
+    } else {
+      setSelectedCoreValue(avicennaValues[0]?.name || 'Leadership (Kepemimpinan)');
+      setSelectedHabit(habits[0]?.name || 'Habit 1: Be Proactive (Jadilah Proaktif)');
+      setReflection('');
+      setNotes('');
+    }
+  }, [selectedTeacherId, selectedDate, allTeacherLogs, avicennaValues, habits]);
+
+  const handlePickDate = (dateStr: string) => {
+    setSelectedDate(dateStr);
+    const nextMonth = dateStr.slice(0, 7);
+    if (nextMonth && nextMonth !== calendarMonthKey) {
+      setCalendarMonthKey(nextMonth);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedTeacherId || !reflection.trim()) return;
+    if (!selectedTeacherId || !selectedDate || !reflection.trim()) return;
 
     onSubmitLog(
       selectedTeacherId,
-      selectedDay,
+      selectedDate,
       selectedCoreValue,
       selectedHabit,
       reflection.trim(),
@@ -61,12 +154,12 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
     setIsSuccess(true);
     setTimeout(() => {
       onClose();
-    }, 1200);
+    }, 1000);
   };
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="flex items-center gap-2.5">
@@ -78,11 +171,12 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                 Form Input Daily Log Avicenna Way &amp; 7 Habits
               </h2>
               <p className="text-xs text-slate-500">
-                Pencatatan refleksi nilai karakter harian dan pembiasaan 7 Habits
+                Pilih tanggal pada kalender atau hari kerja untuk mencatat refleksi karakter harian
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
           >
@@ -104,61 +198,217 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
             >
               {teachers.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} ({t.unit}) - NIP: {t.nip}
+                  {t.name} ({t.unit}) - NIP: {t.nip || '-'}
                 </option>
               ))}
             </select>
           </div>
 
           {/* Current Progress Alert */}
-          {selectedTeacher && currentStats && (
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center justify-between text-xs">
-              <span className="text-slate-600">
-                Progres minggu ini:{' '}
-                <strong className="text-emerald-700 font-mono">
-                  {currentStats.percentage}% ({currentStats.filledCount}/5 hari)
-                </strong>
-              </span>
+          {selectedTeacher && currentStats && monthlyRecap && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-slate-600">
+                  Pekan aktif:{' '}
+                  <strong className="text-emerald-700 font-mono">
+                    {currentStats.percentage}% ({currentStats.filledCount}/5)
+                  </strong>
+                </span>
+                <span className="text-slate-300">|</span>
+                <span className="text-slate-600">
+                  Bulan {monthlyRecap.monthLabel}:{' '}
+                  <strong className="text-teal-700 font-mono">
+                    {monthlyRecap.percentage}% ({monthlyRecap.filledCount}/{monthlyRecap.totalWorkingDays} hari kerja)
+                  </strong>
+                </span>
+              </div>
               {currentStats.is100Percent && (
                 <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
-                  <Award className="w-3.5 h-3.5" /> Sudah 100%
+                  <Award className="w-3.5 h-3.5" /> Pekan Ini 100%
                 </span>
               )}
             </div>
           )}
 
-          {/* Select Day */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Pilih Hari Pengisian:
-            </label>
-            <div className="grid grid-cols-5 gap-1.5">
-              {(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as DayOfWeek[]).map((day) => {
-                const filled = selectedTeacher?.days[day]?.isFilled;
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    onClick={() => setSelectedDay(day)}
-                    className={`py-2 px-1 text-xs rounded-lg border text-center transition-all flex flex-col items-center justify-center gap-0.5 ${
-                      selectedDay === day
-                        ? 'bg-emerald-700 text-white border-emerald-700 font-bold shadow-xs'
-                        : filled
-                        ? 'bg-emerald-50/70 text-emerald-800 border-emerald-200'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+          {/* Calendar Picker Section */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <CalendarIcon className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Kalender Pilih Tanggal / Hari Pengisian</span>
+                </label>
+                <p className="text-[11px] text-emerald-800 font-semibold mt-0.5">
+                  Terpilih: {formatIndonesianDateFull(selectedDate)}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handlePickDate(todayISO)}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg transition-colors"
+                >
+                  Hari Ini
+                </button>
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => {
+                    if (e.target.value) handlePickDate(e.target.value);
+                  }}
+                  className="text-xs px-2.5 py-1 border border-slate-300 rounded-lg bg-white text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+
+            {/* Interactive Monthly Calendar Grid */}
+            <div className="bg-white rounded-xl border border-slate-200 p-3">
+              <div className="flex items-center justify-between mb-2.5">
+                <button
+                  type="button"
+                  onClick={() => setCalendarMonthKey(shiftMonthKey(calendarMonthKey, -1))}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors"
+                  title="Bulan Sebelumnya"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="text-xs font-bold text-slate-900">
+                  {getIndonesianMonthLabel(calendarMonthKey)}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCalendarMonthKey(shiftMonthKey(calendarMonthKey, 1))}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors"
+                  title="Bulan Berikutnya"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Weekday Headers */}
+              <div className="grid grid-cols-7 gap-1 mb-1">
+                {WEEKDAY_HEADERS.map((wh, idx) => (
+                  <div
+                    key={wh}
+                    className={`text-center text-[10px] font-bold py-1 ${
+                      idx >= 5 ? 'text-slate-400' : 'text-slate-600'
                     }`}
                   >
-                    <span>{day}</span>
-                    <span className="text-[10px]">
-                      {filled ? '✓ Terisi' : 'Kosong'}
-                    </span>
-                  </button>
-                );
-              })}
+                    {wh}
+                  </div>
+                ))}
+              </div>
+
+              {/* Calendar Days Grid */}
+              <div className="grid grid-cols-7 gap-1">
+                {calendarGrid.map((cell) => {
+                  const isSelected = cell.dateStr === selectedDate;
+                  const isFilled = Boolean(allTeacherLogs[cell.dateStr]?.isFilled);
+                  const isToday = cell.dateStr === todayISO;
+
+                  return (
+                    <button
+                      key={cell.dateStr}
+                      type="button"
+                      onClick={() => handlePickDate(cell.dateStr)}
+                      title={`${formatIndonesianDateFull(cell.dateStr)}${
+                        isFilled ? ' (Sudah Terisi)' : ' (Belum Diisi)'
+                      }`}
+                      className={`relative h-9 rounded-lg text-xs font-medium transition-all flex flex-col items-center justify-center border ${
+                        isSelected
+                          ? 'bg-emerald-700 text-white border-emerald-700 font-bold shadow-xs ring-2 ring-emerald-200'
+                          : isFilled
+                          ? cell.inCurrentMonth
+                            ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                            : 'bg-emerald-50/40 text-emerald-700/70 border-emerald-200/60'
+                          : !cell.inCurrentMonth
+                          ? 'bg-slate-50/50 text-slate-300 border-transparent hover:bg-slate-100'
+                          : cell.isWeekend
+                          ? 'bg-slate-50 text-slate-400 border-slate-100 hover:bg-slate-100'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      } ${isToday && !isSelected ? 'ring-1 ring-amber-400' : ''}`}
+                    >
+                      <span className="leading-none tabular-nums">{cell.dayNumber}</span>
+                      {isFilled && (
+                        <span
+                          className={`mt-0.5 text-[9px] leading-none font-bold ${
+                            isSelected ? 'text-emerald-100' : 'text-emerald-600'
+                          }`}
+                        >
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Legend */}
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-100 text-[10px] text-slate-500">
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-700 inline-block" />
+                    Tanggal Dipilih
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-100 border border-emerald-400 inline-block" />
+                    Sudah Terisi (✓)
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-xs border border-amber-400 inline-block" />
+                    Hari Ini
+                  </span>
+                </div>
+                <span className="text-slate-400">Klik tanggal mana saja untuk isi / edit</span>
+              </div>
             </div>
-            {isDayAlreadyFilled && (
-              <p className="text-[11px] text-amber-700 mt-1">
-                Catatan: Hari {selectedDay} sudah terisi sebelumnya. Pengisian baru akan memperbarui data sebelumnya.
+
+            {/* Quick Week Shortcuts (Senin - Jumat) */}
+            <div>
+              <span className="block text-[11px] font-semibold text-slate-600 mb-1.5">
+                Pintasan Cepat Hari Kerja Pekan Ini:
+              </span>
+              <div className="grid grid-cols-5 gap-1.5">
+                {ACTIVE_WEEK_DAYS.map((day) => {
+                  const slot = selectedTeacher?.days?.[day];
+                  const slotDate = slot?.date || '';
+                  const isActiveSlot =
+                    (slotDate && selectedDate === slotDate) ||
+                    (!slotDate && activeDayOfWeek === day);
+                  const filled = Boolean(slot?.isFilled);
+
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => {
+                        if (slotDate && /^\d{4}-\d{2}-\d{2}$/.test(slotDate)) {
+                          handlePickDate(slotDate);
+                        }
+                      }}
+                      className={`py-1.5 px-1 text-[11px] rounded-lg border text-center transition-all flex flex-col items-center justify-center gap-0.5 ${
+                        isActiveSlot
+                          ? 'bg-emerald-700 text-white border-emerald-700 font-bold shadow-2xs'
+                          : filled
+                          ? 'bg-emerald-50/70 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span>{day}</span>
+                      <span className="text-[9px] opacity-80">
+                        {filled ? '✓ Terisi' : 'Kosong'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {isDateAlreadyFilled && (
+              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                Catatan: Tanggal <strong>{formatIndonesianDateFull(selectedDate)}</strong> sudah terisi
+                sebelumnya. Menyimpan form ini akan memperbarui catatan pada tanggal tersebut.
               </p>
             )}
           </div>
@@ -203,11 +453,12 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
           {/* Reflection */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Catatan Refleksi &amp; Aksi Nyata Hari Ini: <span className="text-red-500">*</span>
+              Catatan Refleksi &amp; Aksi Nyata ({formatIndonesianDateFull(selectedDate)}):{' '}
+              <span className="text-red-500">*</span>
             </label>
             <textarea
               required
-              rows={4}
+              rows={3}
               value={reflection}
               onChange={(e) => setReflection(e.target.value)}
               placeholder="Contoh: Mengintegrasikan nilai kepemimpinan dan Habit 1 (Be Proactive) dalam memandu diskusi sains, memotivasi siswa untuk berani memimpin percobaan..."
@@ -230,7 +481,7 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
           </div>
 
           {/* Submit button */}
-          <div className="pt-2">
+          <div className="pt-1">
             <button
               type="submit"
               disabled={isSuccess || !reflection.trim()}
@@ -244,7 +495,11 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Simpan Daily Log &amp; Sinkronkan Database</span>
+                  <span>
+                    {isDateAlreadyFilled
+                      ? `Perbarui Log (${selectedDate})`
+                      : `Simpan Daily Log (${selectedDate})`}
+                  </span>
                 </>
               )}
             </button>

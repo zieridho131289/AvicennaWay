@@ -67,10 +67,32 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
     setUploadError(null);
     const reader = new FileReader();
     reader.onload = (event) => {
-      const base64Url = event.target?.result as string;
-      if (base64Url) {
-        setForm((prev) => ({ ...prev, heroImageUrl: base64Url }));
-      }
+      const rawUrl = event.target?.result as string;
+      if (!rawUrl) return;
+
+      const img = new Image();
+      img.onload = () => {
+        const maxWidth = 960;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const targetW = Math.round(img.width * scale);
+        const targetH = Math.round(img.height * scale);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          const compressedUrl = canvas.toDataURL('image/jpeg', 0.72);
+          setForm((prev) => ({ ...prev, heroImageUrl: compressedUrl }));
+        } else {
+          setForm((prev) => ({ ...prev, heroImageUrl: rawUrl }));
+        }
+      };
+      img.onerror = () => {
+        setForm((prev) => ({ ...prev, heroImageUrl: rawUrl }));
+      };
+      img.src = rawUrl;
     };
     reader.readAsDataURL(file);
   };

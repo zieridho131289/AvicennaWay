@@ -1,34 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import {
-  AlertCircle,
-  Award,
-  BellRing,
-  BookOpen,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Cloud,
-  FileSpreadsheet,
-  Home,
-  Lock,
-  Plus,
-  RefreshCw,
-  School,
-  Shield,
-  ShieldCheck,
-  Sliders,
-  Sparkles,
-  TrendingUp,
-  User,
-  Users,
-} from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AppreciationModal } from './components/AppreciationModal';
 import { BatchReminderModal } from './components/BatchReminderModal';
 import { DailyLogInputModal } from './components/DailyLogInputModal';
+import { EditTeacherModal } from './components/EditTeacherModal';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import { HomeView } from './components/HomeView';
+import { ManageAdminsModal } from './components/ManageAdminsModal';
 import { ManageValuesAndHabitsModal } from './components/ManageValuesAndHabitsModal';
 import { Navbar } from './components/Navbar';
 import { PersonalReminderModal } from './components/PersonalReminderModal';
@@ -38,21 +18,51 @@ import { StaffDirectoryModal } from './components/StaffDirectoryModal';
 import { StatsOverview } from './components/StatsOverview';
 import { TeacherPersonalProgressView } from './components/TeacherPersonalProgressView';
 import { WeeklyResumeView } from './components/WeeklyResumeView';
-import { appendLogToGoogleSheet } from './services/googleSheets';
+import { DUMMY_ADMIN_TEMPLATES } from './data/mockData';
+import {
+  getAccessToken,
+  initAuth,
+  isVerifiedGoogleAdmin,
+  testFirestoreConnection,
+} from './services/firebaseAuth';
+import {
+  deleteTeacherCloud,
+  saveScheduleSettingsCloud,
+  saveSchoolIdentityCloud,
+  saveSheetsConfigCloud,
+  saveTeacherCloud,
+  seedCloudDatabaseIfNeeded,
+  subscribeToAdminPrivateTeacherData,
+  subscribeToPublicCloudData,
+  subscribeToRegisteredAdminsCloud,
+  syncAllTeachersCloud,
+  syncAvicennaValuesCloud,
+  syncHabitsCloud,
+  syncRegisteredAdminsCloud,
+  updateTeacherLogDaysCloud,
+} from './services/firestoreDb';
+import {
+  FullAppDatabasePayload,
+  pullMasterFromAppsScript,
+  pushMasterToAppsScript,
+  syncFullMasterSpreadsheet,
+} from './services/googleSheets';
 import {
   getStoredAdminSession,
   getStoredAvicennaValues,
   getStoredHabits,
+  getStoredRegisteredAdmins,
   getStoredSchoolIdentity,
   getStoredSettings,
   getStoredSheetsConfig,
   getStoredTeachers,
+  getStoredWaGatewayToken,
   recordAppreciationSent,
   recordReminderSent,
-  resetToDefaultData,
   saveAdminSession,
   saveAvicennaValues,
   saveHabits,
+  saveRegisteredAdmins,
   saveSchoolIdentity,
   saveSettings,
   saveSheetsConfig,
@@ -65,11 +75,21 @@ import {
   DayOfWeek,
   GoogleSheetsConfig,
   HabitItem,
+  RegisteredAdmin,
   ReminderScheduleSettings,
   SchoolIdentity,
   TeacherStaff,
 } from './types';
-import { getCompletionStats } from './utils/whatsapp';
+import { formatIndonesianDateFull, getTodayDateISO } from './utils/calendarStats';
+import {
+  createWhatsAppUrl,
+  dispatchWhatsAppViaGateway,
+  generateAdminDailySummaryMessage,
+  generateDailyUnfilledReminderMessage,
+  getCompletionStats,
+  getTeachersUnfilledOnDate,
+  normalizeWhatsAppNumber,
+} from './utils/whatsapp';
 
 export default function App() {
   const [teachers, setTeachers] = useState<TeacherStaff[]>([]);
@@ -78,11 +98,12 @@ export default function App() {
   const [avicennaValues, setAvicennaValues] = useState<AvicennaValueItem[]>([]);
   const [habits, setHabits] = useState<HabitItem[]>([]);
   const [sheetsConfig, setSheetsConfig] = useState<GoogleSheetsConfig>(getStoredSheetsConfig());
+  const [registeredAdmins, setRegisteredAdmins] = useState<RegisteredAdmin[]>(getStoredRegisteredAdmins());
   const [adminSession, setAdminSession] = useState<AdminSession>(getStoredAdminSession());
 
   // Active view
   const [activeTab, setActiveTab] = useState<
-    'home' | 'resume' | 'input' | 'personal' | 'staff' | 'schedule' | 'values' | 'sheets' | 'identity'
+    'home' | 'resume' | 'input' | 'personal' | 'staff' | 'schedule' | 'values' | 'sheets' | 'identity' | 'admins'
   >('home');
 
   // Selected teacher for personal view
@@ -94,12 +115,21 @@ export default function App() {
   const [batchReminderOpen, setBatchReminderOpen] = useState<boolean>(false);
   const [dailyLogOpen, setDailyLogOpen] = useState<boolean>(false);
   const [quickLogTeacherId, setQuickLogTeacherId] = useState<string | undefined>(undefined);
+  const [quickLogDate, setQuickLogDate] = useState<string | undefined>(undefined);
   const [staffModalOpen, setStaffModalOpen] = useState<boolean>(false);
   const [scheduleModalOpen, setScheduleModalOpen] = useState<boolean>(false);
   const [adminModalOpen, setAdminModalOpen] = useState<boolean>(false);
   const [valuesModalOpen, setValuesModalOpen] = useState<boolean>(false);
   const [sheetsModalOpen, setSheetsModalOpen] = useState<boolean>(false);
   const [identityModalOpen, setIdentityModalOpen] = useState<boolean>(false);
+  const [adminsModalOpen, setAdminsModalOpen] = useState<boolean>(false);
+  const [editingTeacherTarget, setEditingTeacherTarget] = useState<TeacherStaff | null>(null);
+
+  // Cloud auth status
+  const [isGoogleCloudAuthed, setIsGoogleCloudAuthed] = useState<boolean>(false);
+  const privateTeacherMapRef = useRef<Record<string, { phoneNumber: string; email: string }>>({});
+  const registeredAdminsRef = useRef<RegisteredAdmin[]>(registeredAdmins);
+  registeredAdminsRef.current = registeredAdmins;
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -108,44 +138,360 @@ export default function App() {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage(null);
-    }, 4000);
+    }, 4500);
   };
 
-  // Initial load
+  // Helper: sync current snapshot to Master Google Spreadsheet (Apps Script + OAuth API)
+  const syncMasterSpreadsheetSnapshot = async (
+    payload: FullAppDatabasePayload,
+    cfg: GoogleSheetsConfig = sheetsConfig
+  ): Promise<boolean> => {
+    let anySynced = false;
+    if (cfg.appsScriptWebAppUrl) {
+      const scriptRes = await pushMasterToAppsScript(cfg.appsScriptWebAppUrl, payload).catch((err) => {
+        console.warn('Apps Script sync notice:', err);
+        return { success: false };
+      });
+      if (scriptRes.success) {
+        anySynced = true;
+      }
+    }
+    if (cfg.connected && cfg.spreadsheetId && cfg.autoSyncOnSubmit) {
+      const token = await getAccessToken();
+      if (token) {
+        const res = await syncFullMasterSpreadsheet(cfg.spreadsheetId, payload);
+        if (res.success) {
+          anySynced = true;
+          const updatedCfg = {
+            ...cfg,
+            lastSyncedAt: new Date().toLocaleTimeString('id-ID'),
+          };
+          setSheetsConfig(updatedCfg);
+          saveSheetsConfig(updatedCfg);
+        }
+      }
+    }
+    return anySynced;
+  };
+
+  // Helper: merge public teachers with admin PII or cached local PII
+  const mergeTeachersWithPII = (
+    publicList: TeacherStaff[],
+    piiMap: Record<string, { phoneNumber: string; email: string }>,
+    currentList: TeacherStaff[]
+  ): TeacherStaff[] => {
+    const currentById = new Map(currentList.map((t) => [t.id, t]));
+    return publicList.map((pub) => {
+      const pii = piiMap[pub.id];
+      const existing = currentById.get(pub.id);
+      return {
+        ...pub,
+        phoneNumber: pii?.phoneNumber || pub.phoneNumber || existing?.phoneNumber || '',
+        email: pii?.email || pub.email || existing?.email || '',
+      };
+    });
+  };
+
+  // Initial load + Real-time Cloud Firestore multi-browser listeners
   useEffect(() => {
     const loadedTeachers = getStoredTeachers();
+    const loadedSettings = getStoredSettings();
+    const loadedIdentity = getStoredSchoolIdentity();
+    const loadedValues = getStoredAvicennaValues();
+    const loadedHabits = getStoredHabits();
+    const loadedSheets = getStoredSheetsConfig();
+    const loadedAdmins = getStoredRegisteredAdmins();
+    let loadedAdmin = getStoredAdminSession();
+
+    // Invalidate legacy PIN or unregistered admin sessions
+    if (
+      loadedAdmin.isLoggedIn &&
+      !loadedAdmins.some(
+        (a) =>
+          a.isActive &&
+          a.email.trim().toLowerCase() === (loadedAdmin.adminEmail || '').trim().toLowerCase()
+      )
+    ) {
+      loadedAdmin = {
+        isLoggedIn: false,
+        adminName: '',
+        adminEmail: '',
+        authMethod: 'google',
+      };
+      saveAdminSession(loadedAdmin);
+    }
+
     setTeachers(loadedTeachers);
     if (loadedTeachers.length > 0) {
       setSelectedTeacherId(loadedTeachers[0].id);
     }
-    setSettings(getStoredSettings());
-    setSchoolIdentity(getStoredSchoolIdentity());
-    setAvicennaValues(getStoredAvicennaValues());
-    setHabits(getStoredHabits());
-    setSheetsConfig(getStoredSheetsConfig());
-    setAdminSession(getStoredAdminSession());
+    setSettings(loadedSettings);
+    setSchoolIdentity(loadedIdentity);
+    setAvicennaValues(loadedValues);
+    setHabits(loadedHabits);
+    setSheetsConfig(loadedSheets);
+    setRegisteredAdmins(loadedAdmins);
+    setAdminSession(loadedAdmin);
+
+    // 1. Warm up Firestore server connection on boot
+    testFirestoreConnection().catch(() => {});
+
+    // 2. Subscribe to real-time public cloud database across browsers
+    const unsubPublic = subscribeToPublicCloudData({
+      onSchoolIdentity: (cloudIdentity) => {
+        setSchoolIdentity(cloudIdentity);
+        saveSchoolIdentity(cloudIdentity);
+      },
+      onScheduleSettings: (cloudSettings) => {
+        setSettings(cloudSettings);
+        saveSettings(cloudSettings);
+      },
+      onSheetsConfig: (cloudSheets) => {
+        setSheetsConfig(cloudSheets);
+        saveSheetsConfig(cloudSheets);
+        if (cloudSheets.appsScriptWebAppUrl) {
+          pullMasterFromAppsScript(cloudSheets.appsScriptWebAppUrl, {
+            teachers: getStoredTeachers(),
+            schoolIdentity: getStoredSchoolIdentity(),
+            avicennaValues: getStoredAvicennaValues(),
+            habits: getStoredHabits(),
+            settings: getStoredSettings(),
+            registeredAdmins: getStoredRegisteredAdmins(),
+          }).then((res) => {
+            if (res.success && res.data) {
+              if (res.data.teachers) {
+                setTeachers(res.data.teachers);
+                saveTeachers(res.data.teachers);
+              }
+              if (res.data.schoolIdentity) {
+                setSchoolIdentity(res.data.schoolIdentity);
+                saveSchoolIdentity(res.data.schoolIdentity);
+              }
+              if (res.data.avicennaValues) {
+                setAvicennaValues(res.data.avicennaValues);
+                saveAvicennaValues(res.data.avicennaValues);
+              }
+              if (res.data.habits) {
+                setHabits(res.data.habits);
+                saveHabits(res.data.habits);
+              }
+              if (res.data.settings) {
+                setSettings(res.data.settings);
+                saveSettings(res.data.settings);
+              }
+              if (res.data.registeredAdmins) {
+                setRegisteredAdmins(res.data.registeredAdmins);
+                saveRegisteredAdmins(res.data.registeredAdmins);
+              }
+            }
+          });
+        }
+      },
+      onAvicennaValues: (cloudValues) => {
+        setAvicennaValues(cloudValues);
+        saveAvicennaValues(cloudValues);
+      },
+      onHabits: (cloudHabits) => {
+        setHabits(cloudHabits);
+        saveHabits(cloudHabits);
+      },
+      onTeachersPublic: (cloudTeachers) => {
+        setTeachers((prev) => {
+          const merged = mergeTeachersWithPII(cloudTeachers, privateTeacherMapRef.current, prev);
+          saveTeachers(merged);
+          return merged;
+        });
+      },
+    });
+
+    // 3. Track Firebase Auth & Admin PII + Registered Admins listeners
+    let unsubPrivate: (() => void) | null = null;
+    let unsubAdmins: (() => void) | null = null;
+    const unsubAuth = initAuth(
+      async (user) => {
+        const isCloudAdmin = isVerifiedGoogleAdmin(user, registeredAdminsRef.current);
+        setIsGoogleCloudAuthed(isCloudAdmin);
+
+        if (isCloudAdmin) {
+          const googleSession: AdminSession = {
+            isLoggedIn: true,
+            adminName: user.displayName || 'Admin Utama Google',
+            adminEmail: (user.email || '').trim().toLowerCase(),
+            authMethod: 'google',
+            loginTimestamp: new Date().toLocaleTimeString('id-ID'),
+          };
+          setAdminSession(googleSession);
+          saveAdminSession(googleSession);
+
+          // Seed Cloud Firestore (including all Dummy Admin & Dummy Guru accounts)
+          await seedCloudDatabaseIfNeeded({
+            schoolIdentity: getStoredSchoolIdentity(),
+            scheduleSettings: getStoredSettings(),
+            sheetsConfig: getStoredSheetsConfig(),
+            avicennaValues: getStoredAvicennaValues(),
+            habits: getStoredHabits(),
+            teachers: getStoredTeachers(),
+            registeredAdmins: getStoredRegisteredAdmins(),
+          });
+
+          if (!unsubPrivate) {
+            unsubPrivate = subscribeToAdminPrivateTeacherData((piiMap) => {
+              privateTeacherMapRef.current = piiMap;
+              setTeachers((prev) => {
+                const merged = mergeTeachersWithPII(prev, piiMap, prev);
+                saveTeachers(merged);
+                return merged;
+              });
+            });
+          }
+
+          if (!unsubAdmins) {
+            unsubAdmins = subscribeToRegisteredAdminsCloud((cloudAdmins) => {
+              setRegisteredAdmins(cloudAdmins);
+              saveRegisteredAdmins(cloudAdmins);
+            });
+          }
+        }
+      },
+      () => {
+        setIsGoogleCloudAuthed(false);
+        if (unsubPrivate) {
+          unsubPrivate();
+          unsubPrivate = null;
+        }
+        if (unsubAdmins) {
+          unsubAdmins();
+          unsubAdmins = null;
+        }
+      }
+    );
+
+    return () => {
+      unsubPublic();
+      unsubAuth();
+      if (unsubPrivate) unsubPrivate();
+      if (unsubAdmins) unsubAdmins();
+    };
   }, []);
 
   const isAdmin = adminSession.isLoggedIn;
+  const todayISO = getTodayDateISO();
+  const unfilledToday = getTeachersUnfilledOnDate(teachers, todayISO);
+  const [autoWaBannerDismissed, setAutoWaBannerDismissed] = useState<boolean>(false);
+  const autoDispatchTriggeredRef = useRef<string>('');
 
-  // Compute incomplete count
+  // Compute incomplete count (weekly + daily)
   const incompleteCount = teachers.filter((t) => !getCompletionStats(t).is100Percent).length;
+  const adminWaNumber = normalizeWhatsAppNumber(
+    settings.adminWhatsAppNumber || settings.coordinatorContact || ''
+  );
 
-  const handleReminderSent = (teacherId: string) => {
+  // Automatic Background WA Dispatch when Gateway URL is configured and scheduled daily time arrives
+  useEffect(() => {
+    if (!isAdmin || !settings.autoReminderDaily || teachers.length === 0) return;
+    if (settings.lastAutoReminderDate === todayISO || autoDispatchTriggeredRef.current === todayISO) {
+      return;
+    }
+
+    const now = new Date();
+    const dow = now.getDay();
+    if (dow === 0 || dow === 6) return; // Senin - Jumat
+
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    if (hhmm < (settings.dailyReminderTime || '16:00')) return;
+
+    const gatewayUrl = (settings.whatsappGatewayUrl || '').trim();
+    if (!gatewayUrl) return;
+
+    autoDispatchTriggeredRef.current = todayISO;
+    const gatewayToken = getStoredWaGatewayToken();
+
+    (async () => {
+      let sentTotal = 0;
+      for (const teacher of unfilledToday) {
+        const msg = generateDailyUnfilledReminderMessage(
+          teacher,
+          todayISO,
+          settings.adminWhatsAppName || schoolIdentity.principalName,
+          adminWaNumber
+        );
+        const res = await dispatchWhatsAppViaGateway(
+          gatewayUrl,
+          gatewayToken,
+          teacher.phoneNumber,
+          msg,
+          adminWaNumber
+        );
+        if (res.success) sentTotal += 1;
+      }
+
+      if (settings.autoSendAdminSummary && adminWaNumber) {
+        const summary = generateAdminDailySummaryMessage(teachers, todayISO, settings);
+        await dispatchWhatsAppViaGateway(
+          gatewayUrl,
+          gatewayToken,
+          adminWaNumber,
+          summary,
+          adminWaNumber
+        );
+      }
+
+      const nextSettings: ReminderScheduleSettings = {
+        ...settings,
+        lastAutoReminderDate: todayISO,
+      };
+      setSettings(nextSettings);
+      saveSettings(nextSettings);
+      if (isVerifiedGoogleAdmin(undefined, registeredAdminsRef.current)) {
+        saveScheduleSettingsCloud(nextSettings).catch((e) => console.warn(e));
+      }
+      showToast(
+        `WA Otomatis Hari Ini terkirim ke ${sentTotal} guru yang belum mengisi${
+          settings.autoSendAdminSummary && adminWaNumber ? ' & Admin WA!' : '!'
+        }`
+      );
+    })();
+  }, [isAdmin, settings, teachers, todayISO, unfilledToday, adminWaNumber, schoolIdentity.principalName]);
+
+  const handleReminderSent = async (teacherId: string) => {
     const updated = recordReminderSent(teacherId);
     setTeachers(updated);
+    const target = updated.find((t) => t.id === teacherId);
+    if (target && isVerifiedGoogleAdmin(undefined, registeredAdmins)) {
+      saveTeacherCloud(target, false).catch((e) => console.warn(e));
+    }
+    syncMasterSpreadsheetSnapshot({
+      teachers: updated,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins,
+    });
     showToast('Tautan WhatsApp berhasil dibuat & status reminder diperbarui');
   };
 
-  const handleAppreciationSent = (teacherId: string) => {
+  const handleAppreciationSent = async (teacherId: string) => {
     const updated = recordAppreciationSent(teacherId);
     setTeachers(updated);
+    const target = updated.find((t) => t.id === teacherId);
+    if (target && isVerifiedGoogleAdmin(undefined, registeredAdmins)) {
+      saveTeacherCloud(target, false).catch((e) => console.warn(e));
+    }
+    syncMasterSpreadsheetSnapshot({
+      teachers: updated,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins,
+    });
     showToast('Pesan apresiasi resmi dikirim ke WhatsApp guru');
   };
 
   const handleSubmitDailyLog = async (
     teacherId: string,
-    day: DayOfWeek,
+    selectedDate: string,
     characterValue: string,
     habitValue: string,
     reflection: string,
@@ -153,7 +499,7 @@ export default function App() {
   ) => {
     const updated = submitDailyLog(
       teacherId,
-      day,
+      selectedDate,
       characterValue,
       habitValue,
       reflection,
@@ -161,12 +507,26 @@ export default function App() {
     );
     setTeachers(updated);
     setDailyLogOpen(false);
+    setQuickLogDate(undefined);
 
-    // Auto-sync to Google Sheet if configured
     const currentTeacher = updated.find((t) => t.id === teacherId);
-    if (currentTeacher && sheetsConfig.connected && sheetsConfig.autoSyncOnSubmit) {
-      appendLogToGoogleSheet(sheetsConfig.spreadsheetId, currentTeacher, currentTeacher.days[day]);
+
+    // 1. Persist to Cloud Firestore (if signed in with verified Google account)
+    if (currentTeacher && isGoogleCloudAuthed) {
+      updateTeacherLogDaysCloud(currentTeacher).catch((e) =>
+        console.warn('Firestore log update notice:', e)
+      );
     }
+
+    // 2. Sync to Master Google Spreadsheet (OAuth API + Apps Script Bridge)
+    await syncMasterSpreadsheetSnapshot({
+      teachers: updated,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins,
+    });
 
     // Check if teacher now reached 100%
     if (currentTeacher && getCompletionStats(currentTeacher).is100Percent) {
@@ -184,65 +544,389 @@ export default function App() {
       setTimeout(() => {
         setAppreciationTeacher(currentTeacher);
       }, 500);
+    } else if (!isGoogleCloudAuthed && !sheetsConfig.appsScriptWebAppUrl) {
+      showToast('Log disimpan lokal. Hubungkan Google/Apps Script agar tersimpan ke Master Spreadsheet & semua browser.');
     } else {
-      showToast('Daily log & 7 Habits berhasil disimpan!');
+      showToast('Daily log & 7 Habits tersimpan ke Cloud & Master Spreadsheet!');
     }
   };
 
-  const handleUpdateTeacher = (updated: TeacherStaff) => {
+  const handleUpdateTeacher = async (updated: TeacherStaff) => {
     const newTeachers = teachers.map((t) => (t.id === updated.id ? updated : t));
     setTeachers(newTeachers);
     saveTeachers(newTeachers);
-    showToast(`Data kontak ${updated.name} berhasil diperbarui`);
+
+    if (isVerifiedGoogleAdmin(undefined, registeredAdmins)) {
+      await saveTeacherCloud(updated, true).catch((e) =>
+        console.warn('Firestore update teacher notice:', e)
+      );
+    }
+    await syncMasterSpreadsheetSnapshot({
+      teachers: newTeachers,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins,
+    });
+
+    if (!isVerifiedGoogleAdmin(undefined, registeredAdmins) && !sheetsConfig.appsScriptWebAppUrl) {
+      showToast(`Data ${updated.name} disimpan lokal. Login via Google untuk simpan permanen antar-browser.`);
+    } else {
+      showToast(`Data ${updated.name} tersimpan ke Cloud & Master Spreadsheet!`);
+    }
   };
 
-  const handleAddTeacher = (newTeacher: TeacherStaff) => {
+  const handleAddTeacher = async (newTeacher: TeacherStaff) => {
     const newTeachers = [newTeacher, ...teachers];
     setTeachers(newTeachers);
     saveTeachers(newTeachers);
-    showToast(`Guru baru ${newTeacher.name} berhasil didaftarkan`);
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, registeredAdmins);
+    if (hasCloud) {
+      await saveTeacherCloud(newTeacher, true).catch((e) =>
+        console.warn('Firestore add teacher notice:', e)
+      );
+    }
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
+      teachers: newTeachers,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins,
+    });
+
+    if (!hasCloud && !syncedSheet) {
+      showToast(`Guru ${newTeacher.name} disimpan lokal. Login Google SSO di Menu Admin agar tersimpan ke Firebase & Spreadsheet lintas browser.`);
+    } else {
+      showToast(`Guru baru ${newTeacher.name} tersimpan ke Firebase & Master Spreadsheet!`);
+    }
   };
 
-  const handleDeleteTeacher = (id: string) => {
+  const handleImportTeachers = async (
+    importedTeachers: TeacherStaff[],
+    mode: 'merge' | 'append'
+  ) => {
+    let nextTeachers: TeacherStaff[];
+    if (mode === 'merge') {
+      const byId = new Map(teachers.map((t) => [t.id, t]));
+      importedTeachers.forEach((imp) => {
+        byId.set(imp.id, imp);
+      });
+      nextTeachers = Array.from(byId.values());
+    } else {
+      nextTeachers = [...importedTeachers, ...teachers];
+    }
+
+    setTeachers(nextTeachers);
+    saveTeachers(nextTeachers);
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, registeredAdmins);
+    if (hasCloud) {
+      await syncAllTeachersCloud(nextTeachers, true).catch((e) =>
+        console.warn('Firestore import teachers notice:', e)
+      );
+    }
+
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
+      teachers: nextTeachers,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins,
+    });
+
+    if (!hasCloud && !syncedSheet) {
+      showToast(
+        `${importedTeachers.length} data guru diimport lokal. Login Google SSO agar tersimpan ke Firebase & Master Spreadsheet.`
+      );
+    } else {
+      showToast(
+        `${importedTeachers.length} data guru dari Excel tersimpan ke Firebase & Master Spreadsheet!`
+      );
+    }
+  };
+
+  const handleDeleteTeacher = async (id: string) => {
     const newTeachers = teachers.filter((t) => t.id !== id);
     setTeachers(newTeachers);
     saveTeachers(newTeachers);
-    showToast('Data berhasil dihapus');
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, registeredAdmins);
+    if (hasCloud) {
+      await deleteTeacherCloud(id).catch((e) =>
+        console.warn('Firestore delete teacher notice:', e)
+      );
+    }
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
+      teachers: newTeachers,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins,
+    });
+
+    if (!hasCloud && !syncedSheet) {
+      showToast('Guru dihapus lokal saja. Login Google SSO agar penghapusan tersimpan ke Firebase & Spreadsheet lintas browser.');
+    } else {
+      showToast('Data guru dihapus permanen dari Firebase & Master Spreadsheet');
+    }
   };
 
-  const handleSaveSettings = (newSettings: ReminderScheduleSettings) => {
+  const handleSaveSettings = async (newSettings: ReminderScheduleSettings) => {
     setSettings(newSettings);
     saveSettings(newSettings);
-    showToast('Pengaturan jadwal & koordinator berhasil disimpan');
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, registeredAdmins);
+    if (hasCloud) {
+      await saveScheduleSettingsCloud(newSettings).catch((e) =>
+        console.warn('Firestore settings notice:', e)
+      );
+    }
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
+      teachers,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings: newSettings,
+      registeredAdmins,
+    });
+
+    if (!hasCloud && !syncedSheet) {
+      showToast('Pengaturan disimpan lokal. Login Google SSO agar tersimpan ke Firebase & Spreadsheet lintas browser.');
+    } else {
+      showToast('Pengaturan jadwal berhasil disimpan ke Firebase & Master Spreadsheet!');
+    }
   };
 
-  const handleSaveSchoolIdentity = (newIdentity: SchoolIdentity) => {
+  const handleSaveSchoolIdentity = async (newIdentity: SchoolIdentity) => {
     setSchoolIdentity(newIdentity);
     saveSchoolIdentity(newIdentity);
-    showToast('Identitas sekolah berhasil diperbarui di seluruh sistem!');
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, registeredAdmins);
+    if (hasCloud) {
+      await saveSchoolIdentityCloud(newIdentity).catch((e) =>
+        console.warn('Firestore identity notice:', e)
+      );
+    }
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
+      teachers,
+      schoolIdentity: newIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins,
+    });
+
+    if (!hasCloud && !syncedSheet) {
+      showToast('Identitas & foto sekolah tersimpan lokal. Login Google SSO agar tersimpan ke Firebase & Spreadsheet lintas browser.');
+    } else {
+      showToast('Identitas & foto sekolah tersimpan ke Firebase & Master Spreadsheet!');
+    }
   };
 
-  const handleUpdateValues = (newValues: AvicennaValueItem[]) => {
+  const handleUpdateValues = async (newValues: AvicennaValueItem[]) => {
     setAvicennaValues(newValues);
     saveAvicennaValues(newValues);
-    showToast('Daftar Nilai Utama Avicenna Way berhasil diperbarui');
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, registeredAdmins);
+    if (hasCloud) {
+      await syncAvicennaValuesCloud(newValues).catch((e) =>
+        console.warn('Firestore values notice:', e)
+      );
+    }
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
+      teachers,
+      schoolIdentity,
+      avicennaValues: newValues,
+      habits,
+      settings,
+      registeredAdmins,
+    });
+
+    if (!hasCloud && !syncedSheet) {
+      showToast('Nilai Avicenna disimpan lokal. Login Google SSO agar tersimpan ke Firebase & Spreadsheet lintas browser.');
+    } else {
+      showToast('Daftar Nilai Utama Avicenna Way tersimpan ke Firebase & Master Spreadsheet!');
+    }
   };
 
-  const handleUpdateHabits = (newHabits: HabitItem[]) => {
+  const handleUpdateHabits = async (newHabits: HabitItem[]) => {
     setHabits(newHabits);
     saveHabits(newHabits);
-    showToast('Daftar Nilai 7 Habits berhasil diperbarui');
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, registeredAdmins);
+    if (hasCloud) {
+      await syncHabitsCloud(newHabits).catch((e) =>
+        console.warn('Firestore habits notice:', e)
+      );
+    }
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
+      teachers,
+      schoolIdentity,
+      avicennaValues,
+      habits: newHabits,
+      settings,
+      registeredAdmins,
+    });
+
+    if (!hasCloud && !syncedSheet) {
+      showToast('Daftar 7 Habits disimpan lokal. Login Google SSO agar tersimpan ke Firebase & Spreadsheet lintas browser.');
+    } else {
+      showToast('Daftar Nilai 7 Habits tersimpan ke Firebase & Master Spreadsheet!');
+    }
   };
 
-  const handleSaveSheetsConfig = (newConfig: GoogleSheetsConfig) => {
+  const handleSaveSheetsConfig = async (newConfig: GoogleSheetsConfig) => {
     setSheetsConfig(newConfig);
     saveSheetsConfig(newConfig);
-    showToast('Pengaturan Google Spreadsheet tersimpan');
+
+    if (isVerifiedGoogleAdmin(undefined, registeredAdmins)) {
+      await saveSheetsConfigCloud(newConfig).catch((e) =>
+        console.warn('Firestore sheets config notice:', e)
+      );
+    }
+
+    showToast('Konfigurasi Master Google Spreadsheet tersimpan ke Cloud!');
   };
 
-  const handleLoginSuccess = (session: AdminSession) => {
+  const handleSaveRegisteredAdmins = async (newAdmins: RegisteredAdmin[]) => {
+    setRegisteredAdmins(newAdmins);
+    saveRegisteredAdmins(newAdmins);
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, newAdmins);
+    if (hasCloud) {
+      await syncRegisteredAdminsCloud(newAdmins).catch((e) =>
+        console.warn('Firestore registeredAdmins notice:', e)
+      );
+    }
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
+      teachers,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins: newAdmins,
+    });
+
+    if (!hasCloud && !syncedSheet) {
+      showToast('Daftar admin diubah lokal. Login Google SSO agar tersimpan ke Firebase & Spreadsheet lintas browser.');
+    } else {
+      showToast('Daftar email Admin Utama diperbarui di Firebase & Master Spreadsheet!');
+    }
+  };
+
+  const handleCreateDummyAdminAccounts = async () => {
+    const existingAdminEmails = new Set(registeredAdmins.map((a) => a.email.trim().toLowerCase()));
+    const nextAdmins = [
+      ...registeredAdmins,
+      ...DUMMY_ADMIN_TEMPLATES.filter(
+        (d) => !existingAdminEmails.has(d.email.trim().toLowerCase())
+      ),
+    ];
+
+    setRegisteredAdmins(nextAdmins);
+    saveRegisteredAdmins(nextAdmins);
+
+    if (isVerifiedGoogleAdmin(undefined, nextAdmins)) {
+      await syncRegisteredAdminsCloud(nextAdmins).catch((e) =>
+        console.warn('Dummy accounts sync notice:', e)
+      );
+    }
+
+    await syncMasterSpreadsheetSnapshot({
+      teachers,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings,
+      registeredAdmins: nextAdmins,
+    });
+
+    showToast('Akun dummy Admin Utama berhasil dibuatkan & disinkronkan ke Firebase & Spreadsheet!');
+  };
+
+  const handlePushAllToCloud = async () => {
+    if (isVerifiedGoogleAdmin(undefined, registeredAdmins)) {
+      await Promise.all([
+        syncAllTeachersCloud(teachers, true),
+        saveSchoolIdentityCloud(schoolIdentity),
+        syncAvicennaValuesCloud(avicennaValues),
+        syncHabitsCloud(habits),
+        saveScheduleSettingsCloud(settings),
+        syncRegisteredAdminsCloud(registeredAdmins),
+      ]).catch((e) => console.warn('Cloud push notice:', e));
+    }
+  };
+
+  const handleApplyImportedData = async (imported: Partial<FullAppDatabasePayload>) => {
+    const nextTeachers = imported.teachers !== undefined ? imported.teachers : teachers;
+    const nextIdentity = imported.schoolIdentity || schoolIdentity;
+    const nextValues = imported.avicennaValues !== undefined ? imported.avicennaValues : avicennaValues;
+    const nextHabits = imported.habits !== undefined ? imported.habits : habits;
+    const nextSettings = imported.settings || settings;
+    const nextAdmins = imported.registeredAdmins !== undefined ? imported.registeredAdmins : registeredAdmins;
+
+    setTeachers(nextTeachers);
+    saveTeachers(nextTeachers);
+    setSchoolIdentity(nextIdentity);
+    saveSchoolIdentity(nextIdentity);
+    setAvicennaValues(nextValues);
+    saveAvicennaValues(nextValues);
+    setHabits(nextHabits);
+    saveHabits(nextHabits);
+    setSettings(nextSettings);
+    saveSettings(nextSettings);
+    setRegisteredAdmins(nextAdmins);
+    saveRegisteredAdmins(nextAdmins);
+
+    if (isVerifiedGoogleAdmin(undefined, nextAdmins)) {
+      await Promise.all([
+        syncAllTeachersCloud(nextTeachers, true),
+        saveSchoolIdentityCloud(nextIdentity),
+        syncAvicennaValuesCloud(nextValues),
+        syncHabitsCloud(nextHabits),
+        saveScheduleSettingsCloud(nextSettings),
+        syncRegisteredAdminsCloud(nextAdmins),
+      ]).catch((e) => console.warn('Cloud push after sheet import notice:', e));
+    }
+
+    showToast('Seluruh data berhasil ditarik dari Master Google Spreadsheet & disimpan ke Cloud!');
+  };
+
+  const handleLoginSuccess = async (session: AdminSession) => {
     setAdminSession(session);
     saveAdminSession(session);
+
+    if (session.authMethod === 'google' && isVerifiedGoogleAdmin(undefined, registeredAdmins)) {
+      setIsGoogleCloudAuthed(true);
+      const wasFirstSeed = await seedCloudDatabaseIfNeeded({
+        schoolIdentity,
+        scheduleSettings: settings,
+        sheetsConfig,
+        avicennaValues,
+        habits,
+        teachers,
+        registeredAdmins,
+      });
+
+      // Only push to Spreadsheet automatically when bootstrapping an empty cloud DB,
+      // never overwrite an existing cloud/sheet database from a new browser's local state.
+      if (wasFirstSeed) {
+        await syncMasterSpreadsheetSnapshot({
+          teachers,
+          schoolIdentity,
+          avicennaValues,
+          habits,
+          settings,
+          registeredAdmins,
+        });
+      }
+    }
+
     showToast(`Selamat datang, ${session.adminName}! Mode Admin Utama aktif.`);
   };
 
@@ -251,33 +935,32 @@ export default function App() {
       isLoggedIn: false,
       adminName: '',
       adminEmail: '',
-      authMethod: 'pin',
+      authMethod: 'google',
     };
     setAdminSession(empty);
     saveAdminSession(empty);
+    setIsGoogleCloudAuthed(false);
     showToast('Kembali ke Tampilan Guru biasa.');
   };
 
-  const handleResetData = () => {
-    if (window.confirm('Reset data ke sampel sekolah awal?')) {
-      const initial = resetToDefaultData();
-      setTeachers(initial);
-      setSettings(getStoredSettings());
-      setSchoolIdentity(getStoredSchoolIdentity());
-      setAvicennaValues(getStoredAvicennaValues());
-      setHabits(getStoredHabits());
-      setSheetsConfig(getStoredSheetsConfig());
-      showToast('Data disetel ulang ke sampel awal');
-    }
-  };
-
-  const handleOpenQuickLog = (teacherId?: string) => {
+  const handleOpenQuickLog = (teacherId?: string, dayOrDate?: DayOfWeek | string) => {
     setQuickLogTeacherId(teacherId || selectedTeacherId || teachers[0]?.id);
+    setQuickLogDate(dayOrDate);
     setDailyLogOpen(true);
   };
 
   const handleTabNavigation = (
-    tab: 'home' | 'resume' | 'input' | 'personal' | 'staff' | 'schedule' | 'values' | 'sheets' | 'identity'
+    tab:
+      | 'home'
+      | 'resume'
+      | 'input'
+      | 'personal'
+      | 'staff'
+      | 'schedule'
+      | 'values'
+      | 'sheets'
+      | 'identity'
+      | 'admins'
   ) => {
     if (tab === 'input') {
       handleOpenQuickLog();
@@ -311,6 +994,12 @@ export default function App() {
       } else {
         setAdminModalOpen(true);
       }
+    } else if (tab === 'admins') {
+      if (isAdmin) {
+        setAdminsModalOpen(true);
+      } else {
+        setAdminModalOpen(true);
+      }
     } else {
       setActiveTab(tab);
     }
@@ -335,65 +1024,57 @@ export default function App() {
         adminSession={adminSession}
         schoolIdentity={schoolIdentity}
         incompleteCount={incompleteCount}
+        isGoogleCloudAuthed={isGoogleCloudAuthed}
       />
 
       {/* Main Content Viewport */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Admin Quick Action Strip (Only visible to Admin) */}
-        {isAdmin && (
-          <div className="mb-5 bg-white border border-amber-200/80 rounded-2xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center text-amber-800 shrink-0">
-                <ShieldCheck className="w-4 h-4" />
+        {/* Daily Auto-WA Admin Alert Banner (When scheduled time reached & teachers unfilled today) */}
+        {isAdmin &&
+          settings.autoReminderDaily &&
+          !autoWaBannerDismissed &&
+          unfilledToday.length > 0 &&
+          settings.lastAutoReminderDate !== todayISO && (
+            <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="text-emerald-950">
+                <span className="font-bold">
+                  Jadwal WA Otomatis ({settings.dailyReminderTime} WIB ·{' '}
+                  {formatIndonesianDateFull(todayISO)}):
+                </span>{' '}
+                Terdeteksi{' '}
+                <strong className="font-mono text-rose-700">{unfilledToday.length} guru/staf</strong>{' '}
+                belum mengisi logbook hari ini.
               </div>
-              <div>
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                  <span>Panel Kontrol Admin Utama: {schoolIdentity.name}</span>
-                  <span className="text-[10px] text-amber-900 bg-amber-50 border border-amber-300 px-1.5 py-0.2 rounded font-mono font-semibold">
-                    Akses Penuh
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Anda memiliki otoritas penuh mengubah Identitas Sekolah, Nilai Utama &amp; 7 Habits, serta Sinkronisasi Spreadsheet.
-                </p>
+              <div className="flex items-center gap-2 shrink-0">
+                {adminWaNumber && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const summary = generateAdminDailySummaryMessage(teachers, todayISO, settings);
+                      window.open(createWhatsAppUrl(adminWaNumber, summary), '_blank', 'noopener,noreferrer');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold transition-colors"
+                  >
+                    Kirim Info ke Admin WA
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setBatchReminderOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold shadow-xs transition-colors"
+                >
+                  Kirim WA Hari Ini ({unfilledToday.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAutoWaBannerDismissed(true)}
+                  className="px-2 py-1 text-emerald-700 hover:text-emerald-950 font-semibold"
+                >
+                  Tutup
+                </button>
               </div>
             </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={() => setIdentityModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-semibold transition-colors"
-              >
-                <School className="w-3.5 h-3.5 text-amber-700" />
-                <span>Identitas Sekolah</span>
-              </button>
-
-              <button
-                onClick={() => setValuesModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
-              >
-                <Sliders className="w-3.5 h-3.5 text-slate-600" />
-                <span>Nilai &amp; Habits</span>
-              </button>
-
-              <button
-                onClick={() => setSheetsModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-semibold transition-colors"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Spreadsheet</span>
-              </button>
-
-              <button
-                onClick={() => setStaffModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
-              >
-                <Users className="w-3.5 h-3.5 text-slate-600" />
-                <span>Kontak WA</span>
-              </button>
-            </div>
-          </div>
-        )}
+          )}
 
         {/* VIEW 1: HALAMAN UTAMA */}
         {activeTab === 'home' && (
@@ -420,12 +1101,13 @@ export default function App() {
               teachers={teachers}
               onOpenAppreciation={(t) => setAppreciationTeacher(t)}
               onOpenPersonalReminder={(t) => setPersonalReminderTeacher(t)}
-              onOpenQuickLog={(tId) => handleOpenQuickLog(tId)}
+              onOpenQuickLog={(tId, dayOrDate) => handleOpenQuickLog(tId, dayOrDate)}
               onReminderSent={handleReminderSent}
               coordinatorName={schoolIdentity.principalName}
               schoolIdentity={schoolIdentity}
               isAdmin={isAdmin}
               onOpenEditIdentity={() => setIdentityModalOpen(true)}
+              onEditTeacher={(t) => setEditingTeacherTarget(t)}
             />
           </div>
         )}
@@ -436,76 +1118,28 @@ export default function App() {
             teachers={teachers}
             selectedTeacherId={selectedTeacherId}
             onSelectTeacherId={(id) => setSelectedTeacherId(id)}
-            onOpenQuickLog={(tId) => handleOpenQuickLog(tId)}
+            onOpenQuickLog={(tId, dayOrDate) => handleOpenQuickLog(tId, dayOrDate)}
             onOpenAppreciation={(t) => setAppreciationTeacher(t)}
             schoolName={schoolIdentity.name}
+            isAdmin={isAdmin}
+            onEditTeacher={(t) => setEditingTeacherTarget(t)}
           />
         )}
       </main>
 
-      {/* Footer with Mandatory Copyright @zieridho13 */}
-      <footer className="border-t border-slate-200 bg-white py-6 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex flex-col sm:flex-row items-center gap-2 text-center sm:text-left">
-            <span className="font-bold text-slate-900">{schoolIdentity.name}</span>
-            <span className="hidden sm:inline">·</span>
-            <span>{schoolIdentity.tagline}</span>
-            <span className="hidden sm:inline">·</span>
-            {/* Copyright @zieridho13 */}
-            <span className="font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200">
-              © 2026 Developed by @zieridho13
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4 flex-wrap justify-center">
-            <button
-              onClick={() => setActiveTab('home')}
-              className="hover:text-slate-800 transition-colors"
-            >
-              Halaman Utama
-            </button>
-            <span>·</span>
-            <button
-              onClick={() => setActiveTab('resume')}
-              className="hover:text-slate-800 transition-colors"
-            >
-              Resume
-            </button>
-            <span>·</span>
-            <button
-              onClick={() => setActiveTab('personal')}
-              className="hover:text-slate-800 transition-colors"
-            >
-              Progress Guru
-            </button>
-            <span>·</span>
-            {isAdmin ? (
+      {/* Minimalist Footer: Nama Sekolah, Alamat, dan Copyright */}
+      <footer className="border-t border-slate-200/80 bg-white py-5 mt-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+          <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left">
+            <span className="font-semibold text-slate-800">{schoolIdentity.name}</span>
+            {schoolIdentity.address && (
               <>
-                <button
-                  onClick={() => setIdentityModalOpen(true)}
-                  className="hover:text-slate-800 transition-colors font-medium text-amber-800"
-                >
-                  Setting Identitas
-                </button>
-                <span>·</span>
+                <span className="hidden sm:inline text-slate-300">·</span>
+                <span>{schoolIdentity.address}</span>
               </>
-            ) : null}
-            <button
-              onClick={() => setAdminModalOpen(true)}
-              className="hover:text-slate-800 transition-colors"
-            >
-              {isAdmin ? 'Keluar Admin' : 'Login Admin'}
-            </button>
-            <span>·</span>
-            <button
-              onClick={handleResetData}
-              className="hover:text-amber-700 transition-colors flex items-center gap-1"
-              title="Reset ke data sampel"
-            >
-              <RefreshCw className="w-3 h-3" />
-              <span>Reset</span>
-            </button>
+            )}
           </div>
+          <span className="text-slate-500 font-medium">© 2026 @zieridho13</span>
         </div>
       </footer>
 
@@ -526,17 +1160,27 @@ export default function App() {
           teacher={personalReminderTeacher}
           onClose={() => setPersonalReminderTeacher(null)}
           onReminderSent={handleReminderSent}
-          coordinatorName={schoolIdentity.principalName}
+          coordinatorName={settings.adminWhatsAppName || schoolIdentity.principalName}
+          adminWhatsAppNumber={adminWaNumber}
         />
       )}
 
-      {/* 3. Batch Reminder Modal */}
+      {/* 3. Batch Reminder & Daily Auto-WA Modal */}
       {batchReminderOpen && (
         <BatchReminderModal
           teachers={teachers}
+          settings={settings}
           onClose={() => setBatchReminderOpen(false)}
           onReminderSent={handleReminderSent}
+          onAutoDispatchTodayCompleted={async (_count, dispatchedDate) => {
+            const nextSettings: ReminderScheduleSettings = {
+              ...settings,
+              lastAutoReminderDate: dispatchedDate,
+            };
+            await handleSaveSettings(nextSettings);
+          }}
           coordinatorName={schoolIdentity.principalName}
+          initialMode="today"
         />
       )}
 
@@ -546,9 +1190,13 @@ export default function App() {
           teachers={teachers}
           avicennaValues={avicennaValues}
           habits={habits}
-          onClose={() => setDailyLogOpen(false)}
+          onClose={() => {
+            setDailyLogOpen(false);
+            setQuickLogDate(undefined);
+          }}
           onSubmitLog={handleSubmitDailyLog}
           initialTeacherId={quickLogTeacherId}
+          initialDate={quickLogDate}
         />
       )}
 
@@ -565,18 +1213,22 @@ export default function App() {
       {staffModalOpen && (
         <StaffDirectoryModal
           teachers={teachers}
+          schoolName={schoolIdentity.name}
           onClose={() => setStaffModalOpen(false)}
           onUpdateTeacher={handleUpdateTeacher}
           onAddTeacher={handleAddTeacher}
+          onImportTeachers={handleImportTeachers}
           onDeleteTeacher={handleDeleteTeacher}
         />
       )}
 
-      {/* 7. Scheduler Settings Modal */}
+      {/* 7. Scheduler Settings & Admin WA Modal */}
       {scheduleModalOpen && (
         <ReminderScheduleSettingsModal
           settings={settings}
+          teachers={teachers}
           onSave={handleSaveSettings}
+          onOpenDailyAutoWa={() => setBatchReminderOpen(true)}
           onClose={() => setScheduleModalOpen(false)}
         />
       )}
@@ -597,7 +1249,14 @@ export default function App() {
         <GoogleSheetsModal
           config={sheetsConfig}
           teachers={teachers}
+          schoolIdentity={schoolIdentity}
+          avicennaValues={avicennaValues}
+          habits={habits}
+          settings={settings}
+          registeredAdmins={registeredAdmins}
           onSaveConfig={handleSaveSheetsConfig}
+          onApplyImportedData={handleApplyImportedData}
+          onPushAllToCloud={handlePushAllToCloud}
           onClose={() => setSheetsModalOpen(false)}
         />
       )}
@@ -606,9 +1265,34 @@ export default function App() {
       {adminModalOpen && (
         <AdminLoginModal
           adminSession={adminSession}
+          registeredAdmins={registeredAdmins}
           onLoginSuccess={handleLoginSuccess}
           onLogout={handleLogout}
           onClose={() => setAdminModalOpen(false)}
+          onOpenManageAdmins={() => setAdminsModalOpen(true)}
+        />
+      )}
+
+      {/* 11. Edit Identitas Guru Lengkap Modal (Akses Admin) */}
+      {editingTeacherTarget && (
+        <EditTeacherModal
+          teacher={editingTeacherTarget}
+          onSave={(updated) => {
+            handleUpdateTeacher(updated);
+            setEditingTeacherTarget(null);
+          }}
+          onClose={() => setEditingTeacherTarget(null)}
+        />
+      )}
+
+      {/* 12. Manage Registered Admin Emails & Dummy Accounts Modal */}
+      {adminsModalOpen && (
+        <ManageAdminsModal
+          registeredAdmins={registeredAdmins}
+          currentAdminEmail={adminSession.adminEmail}
+          onSaveAdmins={handleSaveRegisteredAdmins}
+          onCreateDummyAccounts={handleCreateDummyAdminAccounts}
+          onClose={() => setAdminsModalOpen(false)}
         />
       )}
     </div>

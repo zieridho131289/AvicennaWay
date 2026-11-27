@@ -3,6 +3,7 @@
   "appId": "1:555416299219:web:6e4e1ee834b2e3c95b1626",
   "apiKey": "AIzaSyA-4qFf3KDeT6i1HpvhxS2KiJakod1VAVc",
   "authDomain": "the-limiter-dds98.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-avicennawaydaily-a7ac21b2-59fe-4fc0-827b-51c75e2f190e",
   "storageBucket": "the-limiter-dds98.firebasestorage.app",
   "messagingSenderId": "555416299219",
   "measurementId": "",

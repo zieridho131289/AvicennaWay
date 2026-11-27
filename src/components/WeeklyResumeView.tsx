@@ -1,21 +1,29 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   Award,
-  CheckCircle2,
+  BarChart3,
   Camera,
+  CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
-  ExternalLink,
-  Filter,
   MessageCircle,
+  PieChart,
   PlusCircle,
   Search,
-  Send,
   Sparkles,
-  Users,
+  TrendingUp,
+  UserCheck,
 } from 'lucide-react';
-import { DayOfWeek, SchoolIdentity, SchoolUnit, TeacherStaff } from '../types';
+import { DayOfWeek, SchoolIdentity, TeacherStaff } from '../types';
+import {
+  getCurrentMonthKey,
+  getIndonesianMonthLabel,
+  getSchoolOverallProgressAnalytics,
+  shiftMonthKey,
+} from '../utils/calendarStats';
 import {
   createWhatsAppUrl,
   formatDisplayPhoneNumber,
@@ -28,12 +36,13 @@ interface WeeklyResumeViewProps {
   teachers: TeacherStaff[];
   onOpenAppreciation: (teacher: TeacherStaff) => void;
   onOpenPersonalReminder: (teacher: TeacherStaff) => void;
-  onOpenQuickLog: (teacherId: string) => void;
+  onOpenQuickLog: (teacherId: string, dayOrDate?: DayOfWeek | string) => void;
   onReminderSent: (teacherId: string) => void;
   coordinatorName: string;
   schoolIdentity?: SchoolIdentity;
   isAdmin?: boolean;
   onOpenEditIdentity?: () => void;
+  onEditTeacher?: (teacher: TeacherStaff) => void;
 }
 
 export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
@@ -46,23 +55,30 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
   schoolIdentity,
   isAdmin,
   onOpenEditIdentity,
+  onEditTeacher,
 }) => {
   const [filterStatus, setFilterStatus] = useState<'all' | '100' | 'incomplete'>('all');
   const [filterUnit, setFilterUnit] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedReflectionId, setExpandedReflectionId] = useState<string | null>(null);
 
+  // Overall Chart Controls
+  const [chartMode, setChartMode] = useState<'weekly' | 'monthly'>('weekly');
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(getCurrentMonthKey());
+  const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
+
+  const analytics = useMemo(
+    () => getSchoolOverallProgressAnalytics(teachers, selectedMonthKey),
+    [teachers, selectedMonthKey]
+  );
+
   // Filtered teachers
   const filteredTeachers = teachers.filter((teacher) => {
     const stats = getCompletionStats(teacher);
-    // Status filter
     if (filterStatus === '100' && !stats.is100Percent) return false;
     if (filterStatus === 'incomplete' && stats.is100Percent) return false;
-
-    // Unit filter
     if (filterUnit !== 'all' && teacher.unit !== filterUnit) return false;
 
-    // Search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchName = teacher.name.toLowerCase().includes(q);
@@ -82,6 +98,47 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
+  // Donut Chart Geometry
+  const totalTeachers = Math.max(1, analytics.complianceBuckets.total);
+  const { perfect100, inProgress, zeroFilled } = analytics.complianceBuckets;
+  const radius = 44;
+  const circumference = 2 * Math.PI * radius;
+  const perfectArc = (perfect100 / totalTeachers) * circumference;
+  const progressArc = (inProgress / totalTeachers) * circumference;
+  const zeroArc = (zeroFilled / totalTeachers) * circumference;
+  const overallWeeklyRate =
+    teachers.length > 0
+      ? Math.round(
+          teachers.reduce((acc, t) => acc + getCompletionStats(t).percentage, 0) /
+            teachers.length
+        )
+      : 0;
+  const activeMonthStats =
+    analytics.monthlySchoolTrend[analytics.monthlySchoolTrend.length - 1];
+
+  // Overall Bar Chart Items (Weekly Daily Distribution vs 6-Month Trend)
+  const barItems =
+    chartMode === 'weekly'
+      ? analytics.dailyDistribution.map((d) => ({
+          key: d.day,
+          label: d.day.slice(0, 3),
+          fullLabel: d.day,
+          percentage: d.percentage,
+          detail: `${d.filledCount}/${d.total} guru`,
+        }))
+      : analytics.monthlySchoolTrend.map((m) => ({
+          key: m.monthKey,
+          label: m.shortLabel,
+          fullLabel: m.monthLabel,
+          percentage: m.percentage,
+          detail: `${m.filledCount}/${m.totalPossible} log`,
+        }));
+
+  const hoveredItem =
+    hoveredBarIdx !== null && barItems[hoveredBarIdx]
+      ? barItems[hoveredBarIdx]
+      : null;
+
   return (
     <div className="space-y-6">
       {/* Editorial Header & School Context Card */}
@@ -97,7 +154,6 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/50 to-transparent" />
 
-          {/* Admin Change Photo Button */}
           {isAdmin && onOpenEditIdentity && (
             <button
               onClick={onOpenEditIdentity}
@@ -113,19 +169,317 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 mb-1">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Resume Mingguan Daily Log Avicenna Way</span>
+                <span>Resume Mingguan &amp; Bulanan Daily Log Avicenna Way</span>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                {schoolIdentity?.name ? `Rekapitulasi Kepatuhan ${schoolIdentity.name}` : 'Rekapitulasi & Reminder Kepatuhan Karakter'}
+                {schoolIdentity?.name
+                  ? `Rekapitulasi Kepatuhan ${schoolIdentity.name}`
+                  : 'Rekapitulasi & Reminder Kepatuhan Karakter'}
               </h1>
               <p className="text-xs text-slate-300 mt-0.5">
-                Periode Aktif: 9 – 13 November 2026 (Pekan Berjalan) · {schoolIdentity?.academicYear || 'Tahun Ajaran 2026/2027'}
+                Periode Aktif: {getIndonesianMonthLabel(selectedMonthKey)} ·{' '}
+                {schoolIdentity?.academicYear || 'Tahun Ajaran 2026/2027'}
               </p>
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/20 text-xs">
               <Clock className="w-3.5 h-3.5 text-amber-300" />
-              <span>Batas Penutupan: <strong>Jumat, 17.00 WIB</strong></span>
+              <span>
+                Batas Penutupan: <strong>Jumat, 17.00 WIB</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* GRAFIK PROGRESS PENGISIAN SECARA KESELURUHAN */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-emerald-700" />
+              <span>Grafik Progress Pengisian Secara Keseluruhan</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Ringkasan visual kepatuhan pengisian Daily Log seluruh guru dan staf per unit sekolah
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex p-1 bg-slate-100 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setChartMode('weekly')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                  chartMode === 'weekly'
+                    ? 'bg-white text-emerald-800 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Pekan Berjalan
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMode('monthly')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                  chartMode === 'monthly'
+                    ? 'bg-white text-emerald-800 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Tren Bulanan
+              </button>
+            </div>
+
+            {chartMode === 'monthly' && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonthKey(shiftMonthKey(selectedMonthKey, -1))}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700"
+                  title="Bulan Sebelumnya"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-xs font-bold text-slate-800 px-2">
+                  {getIndonesianMonthLabel(selectedMonthKey)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonthKey(shiftMonthKey(selectedMonthKey, 1))}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700"
+                  title="Bulan Berikutnya"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          {/* Chart 1: Overall Compliance Donut */}
+          <div className="lg:col-span-4 flex items-center gap-4 bg-slate-50/70 rounded-xl border border-slate-200/80 p-4">
+            <div className="relative w-28 h-28 shrink-0">
+              <svg viewBox="0 0 110 110" className="w-full h-full -rotate-90">
+                <circle
+                  cx="55"
+                  cy="55"
+                  r={radius}
+                  fill="none"
+                  stroke="#e2e8f0"
+                  strokeWidth="12"
+                />
+                {zeroFilled > 0 && (
+                  <circle
+                    cx="55"
+                    cy="55"
+                    r={radius}
+                    fill="none"
+                    stroke="#f43f5e"
+                    strokeWidth="12"
+                    strokeDasharray={`${zeroArc} ${circumference}`}
+                    strokeDashoffset={-(perfectArc + progressArc)}
+                  />
+                )}
+                {inProgress > 0 && (
+                  <circle
+                    cx="55"
+                    cy="55"
+                    r={radius}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth="12"
+                    strokeDasharray={`${progressArc} ${circumference}`}
+                    strokeDashoffset={-perfectArc}
+                  />
+                )}
+                {perfect100 > 0 && (
+                  <circle
+                    cx="55"
+                    cy="55"
+                    r={radius}
+                    fill="none"
+                    stroke="#059669"
+                    strokeWidth="12"
+                    strokeDasharray={`${perfectArc} ${circumference}`}
+                    strokeDashoffset={0}
+                  />
+                )}
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-lg font-extrabold font-mono text-slate-900 leading-none">
+                  {chartMode === 'weekly'
+                    ? `${overallWeeklyRate}%`
+                    : `${activeMonthStats?.percentage ?? 0}%`}
+                </span>
+                <span className="text-[9px] text-slate-500 mt-0.5">
+                  {chartMode === 'weekly' ? 'Rata-rata' : 'Bulan Ini'}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2 flex-1 min-w-0">
+              <div className="text-xs font-bold text-slate-800 flex items-center gap-1">
+                <PieChart className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Status Kepatuhan ({teachers.length})</span>
+              </div>
+              <div className="space-y-1.5 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" />
+                    Tuntas 100%
+                  </span>
+                  <span className="font-mono font-bold text-emerald-800">{perfect100} guru</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
+                    Berprogres
+                  </span>
+                  <span className="font-mono font-bold text-amber-700">{inProgress} guru</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" />
+                    Belum Mengisi
+                  </span>
+                  <span className="font-mono font-bold text-rose-700">{zeroFilled} guru</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Chart 2: Daily (Sen-Jum) or 6-Month Overall Bar Chart */}
+          <div className="lg:col-span-4 bg-slate-50/70 rounded-xl border border-slate-200/80 p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-700" />
+                <span>
+                  {chartMode === 'weekly'
+                    ? 'Distribusi Pengisian (Sen – Jum)'
+                    : 'Tren Sekolah 6 Bulan'}
+                </span>
+              </div>
+              {hoveredItem && (
+                <span className="text-[10px] font-semibold bg-white border border-emerald-200 text-emerald-800 px-2 py-0.5 rounded-md">
+                  {hoveredItem.fullLabel}: {hoveredItem.detail} ({hoveredItem.percentage}%)
+                </span>
+              )}
+            </div>
+
+            <svg viewBox="0 0 320 135" className="w-full h-32 select-none">
+              <defs>
+                <linearGradient id="schoolOverallGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#047857" />
+                  <stop offset="100%" stopColor="#34d399" stopOpacity="0.75" />
+                </linearGradient>
+              </defs>
+
+              {[0, 50, 100].map((tick) => {
+                const y = 16 + 86 - (tick / 100) * 86;
+                return (
+                  <g key={tick}>
+                    <line
+                      x1="28"
+                      y1={y}
+                      x2="310"
+                      y2={y}
+                      stroke="#e2e8f0"
+                      strokeDasharray={tick === 0 ? undefined : '3 3'}
+                    />
+                    <text x="24" y={y + 3} textAnchor="end" className="fill-slate-400 text-[8px] font-mono">
+                      {tick}%
+                    </text>
+                  </g>
+                );
+              })}
+
+              {barItems.map((item, idx) => {
+                const slotW = (310 - 32) / Math.max(1, barItems.length);
+                const cx = 32 + slotW * idx + slotW / 2;
+                const barW = Math.min(28, slotW * 0.56);
+                const barH = Math.max(3, (item.percentage / 100) * 86);
+                const barY = 16 + 86 - barH;
+
+                return (
+                  <g
+                    key={item.key}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHoveredBarIdx(idx)}
+                    onMouseLeave={() => setHoveredBarIdx(null)}
+                  >
+                    <rect
+                      x={cx - barW / 2}
+                      y={barY}
+                      width={barW}
+                      height={barH}
+                      rx={4}
+                      fill="url(#schoolOverallGrad)"
+                      opacity={hoveredBarIdx === idx ? 1 : 0.85}
+                    />
+                    <text
+                      x={cx}
+                      y={barY - 4}
+                      textAnchor="middle"
+                      className="fill-emerald-900 text-[8px] font-mono font-bold"
+                    >
+                      {item.percentage}%
+                    </text>
+                    <text
+                      x={cx}
+                      y={122}
+                      textAnchor="middle"
+                      className="fill-slate-600 text-[9px] font-semibold"
+                    >
+                      {item.label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          {/* Chart 3: Compliance by School Unit */}
+          <div className="lg:col-span-4 bg-slate-50/70 rounded-xl border border-slate-200/80 p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">
+                Capaian per Unit Sekolah
+              </span>
+              <span className="text-[10px] text-slate-500">
+                {chartMode === 'weekly' ? 'Pekan Berjalan' : getIndonesianMonthLabel(selectedMonthKey)}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {analytics.unitStats.map((u) => {
+                const rate = chartMode === 'weekly' ? u.weeklyRate : u.monthlyRate;
+                return (
+                  <div key={u.unit} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-700 truncate">
+                        {u.unit}{' '}
+                        <span className="text-slate-400 font-normal">({u.totalTeachers})</span>
+                      </span>
+                      <span className="font-mono font-bold text-emerald-800 shrink-0">
+                        {rate}%
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                      <div
+                        className={`h-2 rounded-full transition-all duration-500 ${
+                          rate >= 80
+                            ? 'bg-emerald-600'
+                            : rate >= 50
+                            ? 'bg-amber-500'
+                            : 'bg-rose-500'
+                        }`}
+                        style={{ width: `${rate}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -133,7 +487,6 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
 
       {/* Control Bar: Filter Tabs & Search */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        {/* Filter Segmented Buttons */}
         <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto">
           <button
             onClick={() => setFilterStatus('all')}
@@ -154,7 +507,9 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
             }`}
           >
             <Award className="w-3.5 h-3.5 text-amber-500" />
-            <span>100% Apresiasi ({teachers.filter((t) => getCompletionStats(t).is100Percent).length})</span>
+            <span>
+              100% Apresiasi ({teachers.filter((t) => getCompletionStats(t).is100Percent).length})
+            </span>
           </button>
           <button
             onClick={() => setFilterStatus('incomplete')}
@@ -165,11 +520,12 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
             }`}
           >
             <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
-            <span>Belum 100% ({teachers.filter((t) => !getCompletionStats(t).is100Percent).length})</span>
+            <span>
+              Belum 100% ({teachers.filter((t) => !getCompletionStats(t).is100Percent).length})
+            </span>
           </button>
         </div>
 
-        {/* Unit Dropdown & Search Input */}
         <div className="flex items-center gap-2">
           <select
             value={filterUnit}
@@ -180,7 +536,7 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
             <option value="SD Avicenna">SD Avicenna</option>
             <option value="SMP Avicenna">SMP Avicenna</option>
             <option value="SMA Avicenna">SMA Avicenna</option>
-            <option value="Staf &amp; Operasional">Staf &amp; Operasional</option>
+            <option value="Staf & Operasional">Staf &amp; Operasional</option>
           </select>
 
           <div className="relative flex-1 md:w-56">
@@ -226,7 +582,6 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                   return (
                     <React.Fragment key={teacher.id}>
                       <tr className="hover:bg-slate-50/80 transition-colors">
-                        {/* Name & Unit */}
                         <td className="py-3.5 px-4 align-top">
                           <div className="space-y-0.5">
                             <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
@@ -238,15 +593,25 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                               )}
                             </div>
                             <div className="text-[11px] text-slate-500">
-                              {teacher.role} · <span className="font-medium text-slate-700">{teacher.unit}</span>
+                              {teacher.role} ·{' '}
+                              <span className="font-medium text-slate-700">{teacher.unit}</span>
                             </div>
                             <div className="text-[11px] text-slate-400 font-mono">
-                              NIP: {teacher.nip}
+                              NIP: {teacher.nip || '-'}
                             </div>
+                            {isAdmin && onEditTeacher && (
+                              <button
+                                onClick={() => onEditTeacher(teacher)}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 hover:underline pt-0.5"
+                                title="Edit Lengkap Identitas Guru (Nama, NIP, Jabatan, Unit, No WA, Email)"
+                              >
+                                <UserCheck className="w-3 h-3 text-emerald-700" />
+                                <span>Edit Identitas</span>
+                              </button>
+                            )}
                           </div>
                         </td>
 
-                        {/* Progress Bar & Tabular Percentage */}
                         <td className="py-3.5 px-4 align-top w-44">
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between text-xs">
@@ -285,42 +650,44 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                           </div>
                         </td>
 
-                        {/* 5-Day Tracker (Senin - Jumat) */}
                         <td className="py-3.5 px-4 align-top">
                           <div className="flex items-center gap-1.5">
-                            {(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as DayOfWeek[]).map((day) => {
-                              const dayData = teacher.days[day];
-                              const isFilled = dayData?.isFilled;
+                            {(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as DayOfWeek[]).map(
+                              (day) => {
+                                const dayData = teacher.days[day];
+                                const isFilled = dayData?.isFilled;
 
-                              return (
-                                <button
-                                  key={day}
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedReflectionId(isExpanded ? null : teacher.id)
-                                  }
-                                  title={`${day}: ${
-                                    isFilled
-                                      ? `Terisi (${dayData?.characterValue || 'Refleksi'}) - Klik untuk baca`
-                                      : 'Belum diisi'
-                                  }`}
-                                  className={`w-7 h-7 rounded-md flex flex-col items-center justify-center text-[9px] font-bold transition-all ${
-                                    isFilled
-                                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 hover:ring-2 hover:ring-emerald-400'
-                                      : 'bg-rose-50 text-rose-700 border border-rose-200'
-                                  }`}
-                                >
-                                  <span>{day.slice(0, 1)}</span>
-                                  <span className="text-[7px]">
-                                    {isFilled ? '✓' : '—'}
-                                  </span>
-                                </button>
-                              );
-                            })}
+                                return (
+                                  <button
+                                    key={day}
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedReflectionId(isExpanded ? null : teacher.id)
+                                    }
+                                    title={`${day}: ${
+                                      isFilled
+                                        ? `Terisi (${dayData?.characterValue || 'Refleksi'}) - Klik untuk baca`
+                                        : 'Belum diisi'
+                                    }`}
+                                    className={`w-7 h-7 rounded-md flex flex-col items-center justify-center text-[9px] font-bold transition-all ${
+                                      isFilled
+                                        ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 hover:ring-2 hover:ring-emerald-400'
+                                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                    }`}
+                                  >
+                                    <span>{day.slice(0, 1)}</span>
+                                    <span className="text-[7px]">{isFilled ? '✓' : '—'}</span>
+                                  </button>
+                                );
+                              }
+                            )}
                           </div>
                           {!is100 && missedDays.length > 0 && (
                             <div className="text-[10px] text-slate-500 mt-1">
-                              Belum: <span className="font-semibold text-rose-700">{missedDays.join(', ')}</span>
+                              Belum:{' '}
+                              <span className="font-semibold text-rose-700">
+                                {missedDays.join(', ')}
+                              </span>
                             </div>
                           )}
                           {is100 && (
@@ -332,13 +699,14 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                             >
                               <span>{isExpanded ? 'Sembunyikan log' : 'Lihat catatan log'}</span>
                               <ChevronDown
-                                className={`w-3 h-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                                className={`w-3 h-3 transition-transform ${
+                                  isExpanded ? 'rotate-180' : ''
+                                }`}
                               />
                             </button>
                           )}
                         </td>
 
-                        {/* WhatsApp Number & Status */}
                         <td className="py-3.5 px-4 align-top">
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5">
@@ -363,10 +731,8 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                           </div>
                         </td>
 
-                        {/* Actions (Apresiasi 100% vs Reminder Personal) */}
                         <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
                           {is100 ? (
-                            /* 1. UDAH 100% MENGISI -> DAPAT APRESIASI VIDEO & GAMBAR */
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => onOpenAppreciation(teacher)}
@@ -377,7 +743,6 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                               </button>
                             </div>
                           ) : (
-                            /* 2. BELUM 100% MENGISI -> REMINDER PERSONAL WA */
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => onOpenPersonalReminder(teacher)}
@@ -391,7 +756,7 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                               <button
                                 onClick={() => onOpenQuickLog(teacher.id)}
                                 className="inline-flex items-center gap-1 px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors"
-                                title="Bantu isi log hari ini"
+                                title="Bantu isi log via kalender"
                               >
                                 <PlusCircle className="w-3.5 h-3.5" />
                                 <span>Isi Log</span>
@@ -401,7 +766,6 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                         </td>
                       </tr>
 
-                      {/* Expandable Daily Reflections Details */}
                       {isExpanded && (
                         <tr className="bg-slate-50/90 border-b border-slate-200">
                           <td colSpan={5} className="p-4">
@@ -409,52 +773,58 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                               Rincian Refleksi Harian Avicenna Way: {teacher.name}
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                              {(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as DayOfWeek[]).map((d) => {
-                                const entry = teacher.days[d];
-                                return (
-                                  <div
-                                    key={d}
-                                    className={`p-2.5 rounded-lg border text-xs space-y-1 ${
-                                      entry?.isFilled
-                                        ? 'bg-white border-emerald-200 shadow-xs'
-                                        : 'bg-slate-100/60 border-slate-200 text-slate-400'
-                                    }`}
-                                  >
-                                    <div className="flex items-center justify-between font-bold">
-                                      <span className={entry?.isFilled ? 'text-emerald-900' : 'text-slate-400'}>
-                                        {d}
-                                      </span>
-                                      <span className="text-[10px]">
-                                        {entry?.isFilled ? '✓ Terisi' : 'Kosong'}
-                                      </span>
-                                    </div>
-                                    {entry?.isFilled ? (
-                                      <>
-                                        <div className="text-[10px] font-semibold text-emerald-800">
-                                          {entry.characterValue}
-                                        </div>
-                                        {entry.habitValue && (
-                                          <div className="text-[9px] font-medium text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200 inline-block">
-                                            {entry.habitValue}
+                              {(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as DayOfWeek[]).map(
+                                (d) => {
+                                  const entry = teacher.days[d];
+                                  return (
+                                    <div
+                                      key={d}
+                                      className={`p-2.5 rounded-lg border text-xs space-y-1 ${
+                                        entry?.isFilled
+                                          ? 'bg-white border-emerald-200 shadow-xs'
+                                          : 'bg-slate-100/60 border-slate-200 text-slate-400'
+                                      }`}
+                                    >
+                                      <div className="flex items-center justify-between font-bold">
+                                        <span
+                                          className={
+                                            entry?.isFilled ? 'text-emerald-900' : 'text-slate-400'
+                                          }
+                                        >
+                                          {d}
+                                        </span>
+                                        <span className="text-[10px]">
+                                          {entry?.isFilled ? '✓ Terisi' : 'Kosong'}
+                                        </span>
+                                      </div>
+                                      {entry?.isFilled ? (
+                                        <>
+                                          <div className="text-[10px] font-semibold text-emerald-800">
+                                            {entry.characterValue}
                                           </div>
-                                        )}
-                                        <p className="text-[11px] text-slate-600 line-clamp-3 pt-0.5">
-                                          {entry.reflection}
+                                          {entry.habitValue && (
+                                            <div className="text-[9px] font-medium text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200 inline-block">
+                                              {entry.habitValue}
+                                            </div>
+                                          )}
+                                          <p className="text-[11px] text-slate-600 line-clamp-3 pt-0.5">
+                                            {entry.reflection}
+                                          </p>
+                                          {entry.filledAt && (
+                                            <div className="text-[9px] text-slate-400 font-mono pt-1">
+                                              {entry.filledAt}
+                                            </div>
+                                          )}
+                                        </>
+                                      ) : (
+                                        <p className="text-[11px] italic text-slate-400">
+                                          Belum ada refleksi yang dicatat
                                         </p>
-                                        {entry.filledAt && (
-                                          <div className="text-[9px] text-slate-400 font-mono pt-1">
-                                            {entry.filledAt}
-                                          </div>
-                                        )}
-                                      </>
-                                    ) : (
-                                      <p className="text-[11px] italic text-slate-400">
-                                        Belum ada refleksi yang dicatat
-                                      </p>
-                                    )}
-                                  </div>
-                                );
-                              })}
+                                      )}
+                                    </div>
+                                  );
+                                }
+                              )}
                             </div>
                           </td>
                         </tr>
