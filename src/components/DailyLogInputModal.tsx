@@ -12,8 +12,11 @@ import {
 import { AvicennaValueItem, DayOfWeek, HabitItem, TeacherStaff } from '../types';
 import {
   formatIndonesianDateFull,
+  getActiveWeekRangeLabel,
+  getActiveWorkWeekDates,
   getCalendarMonthGrid,
   getIndonesianMonthLabel,
+  getTeacherActiveWeekDays,
   getTeacherAllLogs,
   getTeacherMonthlyRecap,
   getTodayDateISO,
@@ -53,16 +56,16 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
 }) => {
   const defaultTeacherId = initialTeacherId || teachers[0]?.id || '';
 
+  const activeWeekSlots = useMemo(() => getActiveWorkWeekDates(), []);
+  const activeWeekLabel = useMemo(() => getActiveWeekRangeLabel(), []);
+
   const resolveInitialDate = (): string => {
     if (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
       return initialDate;
     }
     if (initialDate && ACTIVE_WEEK_DAYS.includes(initialDate as DayOfWeek)) {
-      const targetTeacher = teachers.find((t) => t.id === defaultTeacherId);
-      const slotDate = targetTeacher?.days?.[initialDate as DayOfWeek]?.date;
-      if (slotDate && /^\d{4}-\d{2}-\d{2}$/.test(slotDate)) {
-        return slotDate;
-      }
+      const slot = activeWeekSlots.find((s) => s.day === initialDate);
+      if (slot?.date) return slot.date;
     }
     return getTodayDateISO();
   };
@@ -89,6 +92,11 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
 
   const allTeacherLogs = useMemo(
     () => (selectedTeacher ? getTeacherAllLogs(selectedTeacher) : {}),
+    [selectedTeacher]
+  );
+
+  const activeWeekDaysMap = useMemo(
+    () => (selectedTeacher ? getTeacherActiveWeekDays(selectedTeacher) : null),
     [selectedTeacher]
   );
 
@@ -209,7 +217,7 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-slate-600">
-                  Pekan aktif:{' '}
+                  Pekan aktif ({activeWeekLabel}):{' '}
                   <strong className="text-emerald-700 font-mono">
                     {currentStats.percentage}% ({currentStats.filledCount}/5)
                   </strong>
@@ -367,26 +375,21 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
             {/* Quick Week Shortcuts (Senin - Jumat) */}
             <div>
               <span className="block text-[11px] font-semibold text-slate-600 mb-1.5">
-                Pintasan Cepat Hari Kerja Pekan Ini:
+                Pintasan Cepat Pekan Aktif ({activeWeekLabel}):
               </span>
               <div className="grid grid-cols-5 gap-1.5">
-                {ACTIVE_WEEK_DAYS.map((day) => {
-                  const slot = selectedTeacher?.days?.[day];
-                  const slotDate = slot?.date || '';
+                {activeWeekSlots.map((slotMeta) => {
+                  const slot = activeWeekDaysMap?.[slotMeta.day];
+                  const slotDate = slotMeta.date;
                   const isActiveSlot =
-                    (slotDate && selectedDate === slotDate) ||
-                    (!slotDate && activeDayOfWeek === day);
+                    selectedDate === slotDate || activeDayOfWeek === slotMeta.day;
                   const filled = Boolean(slot?.isFilled);
 
                   return (
                     <button
-                      key={day}
+                      key={slotMeta.day}
                       type="button"
-                      onClick={() => {
-                        if (slotDate && /^\d{4}-\d{2}-\d{2}$/.test(slotDate)) {
-                          handlePickDate(slotDate);
-                        }
-                      }}
+                      onClick={() => handlePickDate(slotDate)}
                       className={`py-1.5 px-1 text-[11px] rounded-lg border text-center transition-all flex flex-col items-center justify-center gap-0.5 ${
                         isActiveSlot
                           ? 'bg-emerald-700 text-white border-emerald-700 font-bold shadow-2xs'
@@ -395,8 +398,11 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                           : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
-                      <span>{day}</span>
-                      <span className="text-[9px] opacity-80">
+                      <span>{slotMeta.day}</span>
+                      <span className="text-[9px] opacity-75 font-mono">
+                        {slotMeta.shortLabel}
+                      </span>
+                      <span className="text-[9px] opacity-85">
                         {filled ? '✓ Terisi' : 'Kosong'}
                       </span>
                     </button>

@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { SchoolUnit, TeacherStaff } from '../types';
+import { buildEmptyActiveWeekDays } from '../utils/calendarStats';
 import {
   buildTeacherEntitiesFromExcelRows,
   downloadTeacherImportTemplateExcel,
@@ -78,13 +79,7 @@ export const StaffDirectoryModal: React.FC<StaffDirectoryModalProps> = ({
       email:
         newEmail.trim() ||
         `${newName.toLowerCase().replace(/[^a-z]/g, '')}@avicenna.sch.id`,
-      days: {
-        Senin: { day: 'Senin', date: '2026-11-09', isFilled: false },
-        Selasa: { day: 'Selasa', date: '2026-11-10', isFilled: false },
-        Rabu: { day: 'Rabu', date: '2026-11-11', isFilled: false },
-        Kamis: { day: 'Kamis', date: '2026-11-12', isFilled: false },
-        Jumat: { day: 'Jumat', date: '2026-11-13', isFilled: false },
-      },
+      days: buildEmptyActiveWeekDays(),
       dailyLogs: {},
     };
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Award, CheckCircle2, MessageSquareText, TrendingUp, Users } from 'lucide-react';
 import { TeacherStaff } from '../types';
+import { getActiveWeekRangeLabel } from '../utils/calendarStats';
 import { getCompletionStats } from '../utils/whatsapp';
 
 interface StatsOverviewProps {
@@ -96,7 +97,7 @@ export const StatsOverview: React.FC<StatsOverviewProps> = ({
           {complianceRate}%
         </div>
         <div className="mt-2 text-xs text-slate-500 flex items-center gap-1.5">
-          <span>{totalDaysFilled} dari {totalDaysPossible} log terisi</span>
+          <span>{totalDaysFilled} dari {totalDaysPossible} log · {getActiveWeekRangeLabel()}</span>
         </div>
       </div>
     </div>

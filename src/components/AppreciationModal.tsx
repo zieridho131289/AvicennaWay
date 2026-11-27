@@ -1,15 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Award, Check, Download, MessageCircle, Play, RotateCcw, Share2, Volume2, X } from 'lucide-react';
-import { SchoolIdentity, TeacherStaff } from '../types';
+import { ReminderScheduleSettings, SchoolIdentity, TeacherStaff } from '../types';
 import { celebrationAudio } from '../utils/audioCelebration';
-import { createWhatsAppUrl, formatDisplayPhoneNumber, generateAppreciationMessage } from '../utils/whatsapp';
+import { getActiveWeekRangeLabel } from '../utils/calendarStats';
+import {
+  createWhatsAppUrl,
+  DEFAULT_CERTIFICATE_BODY,
+  DEFAULT_CERTIFICATE_TITLE,
+  formatDisplayPhoneNumber,
+  generateAppreciationMessage,
+} from '../utils/whatsapp';
 
 interface AppreciationModalProps {
   teacher: TeacherStaff | null;
   onClose: () => void;
   onAppreciationSent?: (teacherId: string) => void;
   schoolIdentity?: SchoolIdentity;
+  settings?: ReminderScheduleSettings;
 }
 
 export const AppreciationModal: React.FC<AppreciationModalProps> = ({
@@ -17,6 +25,7 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
   onClose,
   onAppreciationSent,
   schoolIdentity,
+  settings,
 }) => {
   const [activeTab, setActiveTab] = useState<'video' | 'certificate' | 'whatsapp'>('video');
   const [isPlayingAnimation, setIsPlayingAnimation] = useState(true);
@@ -46,7 +55,14 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
 
   if (!teacher) return null;
 
-  const waMessage = generateAppreciationMessage(teacher);
+  const certTitle = settings?.certificateTitle?.trim() || DEFAULT_CERTIFICATE_TITLE;
+  const certBody = settings?.certificateBodyText?.trim() || DEFAULT_CERTIFICATE_BODY;
+  const activeWeekLabel = getActiveWeekRangeLabel();
+  const waMessage = generateAppreciationMessage(
+    teacher,
+    settings?.adminWhatsAppName || schoolIdentity?.principalName,
+    settings
+  );
   const waUrl = createWhatsAppUrl(teacher.phoneNumber, waMessage);
 
   const handleReplayVideo = () => {
@@ -127,39 +143,45 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
 
       // Certificate Title
       ctx.fillStyle = '#b45309';
-      ctx.font = 'bold 44px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText('SERTIFIKAT PENGHARGAAN', 600, 220);
+      ctx.font = 'bold 42px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('SERTIFIKAT PENGHARGAAN', 600, 215);
 
       ctx.fillStyle = '#0f172a';
-      ctx.font = '22px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText('BINTANG TELADAN AVICENNA WAY (100% KELENGKAPAN)', 600, 260);
+      ctx.font = 'bold 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`${certTitle.toUpperCase()} · PEKAN ${activeWeekLabel.toUpperCase()}`, 600, 255);
 
       ctx.fillStyle = '#475569';
       ctx.font = '18px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText('Diberikan dengan penuh rasa bangga dan apresiasi kepada:', 600, 330);
+      ctx.fillText('Diberikan dengan penuh rasa bangga dan apresiasi kepada:', 600, 325);
 
       // Teacher Name
       ctx.fillStyle = '#065f46';
       ctx.font = 'bold 38px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(teacher.name, 600, 390);
+      ctx.fillText(teacher.name, 600, 385);
 
       ctx.fillStyle = '#334155';
       ctx.font = '18px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(`${teacher.role} · ${teacher.unit} · NIP: ${teacher.nip}`, 600, 425);
+      ctx.fillText(`${teacher.role} · ${teacher.unit} · NIP: ${teacher.nip}`, 600, 420);
 
-      // Citations
+      // Citations (Word-wrapped custom certificate body)
       ctx.fillStyle = '#475569';
       ctx.font = 'italic 17px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(
-        'Atas keteladanan, kedisiplinan, dan konsistensi penuh (100%) dalam pencatatan',
-        600,
-        485
-      );
-      ctx.fillText(
-        'refleksi harian pengamalan 7 Nilai Karakter Avicenna Way & 7 Habits pekan ini.',
-        600,
-        515
-      );
+      const words = certBody.split(/\s+/);
+      const lines: string[] = [];
+      let currentLine = '';
+      for (const word of words) {
+        const testLine = currentLine ? `${currentLine} ${word}` : word;
+        if (ctx.measureText(testLine).width > 920) {
+          lines.push(currentLine);
+          currentLine = word;
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+      lines.slice(0, 3).forEach((ln, idx) => {
+        ctx.fillText(ln, 600, 478 + idx * 28);
+      });
 
       // Bottom Signatures
       const now = new Date();
@@ -362,10 +384,10 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
 
                   <div className="py-2">
                     <span className="text-xs font-bold text-amber-700 tracking-widest uppercase">
-                      Piagam Penghargaan Mingguan
+                      Piagam Penghargaan Mingguan ({activeWeekLabel})
                     </span>
                     <h3 className="text-2xl font-extrabold text-emerald-950 mt-1">
-                      BINTANG AVICENNA WAY
+                      {certTitle}
                     </h3>
                   </div>
 
@@ -383,16 +405,26 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
                   </div>
 
                   <p className="text-xs text-slate-600 max-w-lg mx-auto leading-relaxed pt-2">
-                    Atas konsistensi dan integritas mencapai <strong>100% kelengkapan Daily Log Avicenna Way &amp; 7 Habits</strong> minggu ini, menunjukkan keteladanan nyata dalam pengamalan nilai karakter.
+                    {certBody}
                   </p>
 
                   {/* Signatures & Seal */}
                   <div className="pt-6 mt-4 border-t border-slate-200 flex items-center justify-between text-left text-xs">
                     <div className="flex items-center gap-3">
-                      <div className="w-14 h-14 rounded-full border-2 border-amber-500 bg-amber-50 flex flex-col items-center justify-center text-center p-1">
-                        <span className="text-[8px] font-bold text-amber-800">{schoolIdentity?.logoInitial || 'AVICENNA'}</span>
-                        <span className="text-[9px] font-extrabold text-emerald-800">100%</span>
-                        <span className="text-[7px] text-slate-500">TERVERIFIKASI</span>
+                      <div className="w-14 h-14 rounded-full border-2 border-amber-500 bg-amber-50 flex flex-col items-center justify-center text-center p-1 overflow-hidden">
+                        {schoolIdentity?.logoUrl ? (
+                          <img
+                            src={schoolIdentity.logoUrl}
+                            alt="Logo Sekolah"
+                            className="w-9 h-9 object-contain rounded-full"
+                          />
+                        ) : (
+                          <>
+                            <span className="text-[8px] font-bold text-amber-800">{schoolIdentity?.logoInitial || 'AVICENNA'}</span>
+                            <span className="text-[9px] font-extrabold text-emerald-800">100%</span>
+                            <span className="text-[7px] text-slate-500">TERVERIFIKASI</span>
+                          </>
+                        )}
                       </div>
                       <div>
                         <div className="text-[11px] text-slate-500">Status Validasi</div>
@@ -401,7 +433,9 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
                     </div>
 
                     <div className="text-right">
-                      <div className="text-[11px] text-slate-500">Jakarta, November 2026</div>
+                      <div className="text-[11px] text-slate-500">
+                        {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                      </div>
                       <div className="font-bold text-slate-900 mt-4">{schoolIdentity?.principalName || 'Dr. Irwan Syahputra, M.Pd.'}</div>
                       <div className="text-[11px] text-slate-600">{schoolIdentity?.principalTitle || 'Koordinator Avicenna Way'}</div>
                     </div>

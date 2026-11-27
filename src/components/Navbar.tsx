@@ -78,9 +78,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setActiveTab('home')}
             className="flex items-center gap-2.5 shrink-0 text-left group focus:outline-none"
           >
-            <span className="w-8 h-8 rounded-lg bg-emerald-800 text-white flex items-center justify-center font-bold text-xs tracking-tight shrink-0">
-              {schoolIdentity.logoInitial || 'AW'}
-            </span>
+            {schoolIdentity.logoUrl ? (
+              <img
+                src={schoolIdentity.logoUrl}
+                alt={schoolIdentity.name || 'Logo Sekolah'}
+                className="w-8 h-8 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+              />
+            ) : (
+              <span className="w-8 h-8 rounded-lg bg-emerald-800 text-white flex items-center justify-center font-bold text-xs tracking-tight shrink-0">
+                {schoolIdentity.logoInitial || 'AW'}
+              </span>
+            )}
             <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 whitespace-nowrap truncate max-w-[180px] sm:max-w-[260px]">
               {schoolIdentity.name || 'Avicenna Way'}
             </span>

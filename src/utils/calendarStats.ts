@@ -1,4 +1,4 @@
-import { DatedDailyLogEntry, DayOfWeek, SchoolUnit, TeacherStaff } from '../types';
+import { DailyLogDayStatus, DatedDailyLogEntry, DayOfWeek, SchoolUnit, TeacherStaff } from '../types';
 import { getCompletionStats } from './whatsapp';
 
 const WEEKDAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'] as const;
@@ -63,6 +63,69 @@ export function getDayNameIndonesian(dateStr: string): string {
 export function toDayOfWeekOrNull(dateStr: string): DayOfWeek | null {
   const name = getDayNameIndonesian(dateStr);
   return VALID_WORK_DAYS.includes(name as DayOfWeek) ? (name as DayOfWeek) : null;
+}
+
+export interface ActiveWorkDaySlot {
+  day: DayOfWeek;
+  date: string;
+  shortLabel: string;
+}
+
+/**
+ * Computes Monday–Friday of the active calendar week for refDate (defaults to today).
+ */
+export function getActiveWorkWeekDates(refDate: Date = new Date()): ActiveWorkDaySlot[] {
+  const base = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+  const dow = base.getDay(); // 0 = Sunday, 1 = Monday ... 6 = Saturday
+  const diffToMonday = dow === 0 ? -6 : 1 - dow;
+  const monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() + diffToMonday);
+
+  return VALID_WORK_DAYS.map((day, idx) => {
+    const dt = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+    const iso = formatLocalDateISO(dt);
+    const shortLabel = `${dt.getDate()} ${SHORT_MONTHS_ID[dt.getMonth()]}`;
+    return { day, date: iso, shortLabel };
+  });
+}
+
+/**
+ * Formats active work week range in Indonesian, e.g. "23 – 27 November 2026"
+ */
+export function getActiveWeekRangeLabel(refDate: Date = new Date()): string {
+  const slots = getActiveWorkWeekDates(refDate);
+  const start = parseLocalDate(slots[0].date);
+  const end = parseLocalDate(slots[slots.length - 1].date);
+
+  const sDay = start.getDate();
+  const sMonth = MONTHS_ID[start.getMonth()];
+  const sYear = start.getFullYear();
+
+  const eDay = end.getDate();
+  const eMonth = MONTHS_ID[end.getMonth()];
+  const eYear = end.getFullYear();
+
+  if (sYear === eYear && start.getMonth() === end.getMonth()) {
+    return `${sDay} – ${eDay} ${eMonth} ${eYear}`;
+  }
+  if (sYear === eYear) {
+    return `${sDay} ${sMonth} – ${eDay} ${eMonth} ${eYear}`;
+  }
+  return `${sDay} ${sMonth} ${sYear} – ${eDay} ${eMonth} ${eYear}`;
+}
+
+export function buildEmptyActiveWeekDays(
+  refDate: Date = new Date()
+): Record<DayOfWeek, DailyLogDayStatus> {
+  const slots = getActiveWorkWeekDates(refDate);
+  const map = {} as Record<DayOfWeek, DailyLogDayStatus>;
+  slots.forEach((slot) => {
+    map[slot.day] = {
+      day: slot.day,
+      date: slot.date,
+      isFilled: false,
+    };
+  });
+  return map;
 }
 
 export function formatIndonesianDateFull(dateStr: string): string {
@@ -200,6 +263,52 @@ export function getTeacherAllLogs(teacher: TeacherStaff): Record<string, DatedDa
   }
 
   return merged;
+}
+
+/**
+ * Resolves the teacher's Senin–Jumat daily log entries strictly for the real active calendar week.
+ */
+export function getTeacherActiveWeekDays(
+  teacher: TeacherStaff,
+  refDate: Date = new Date()
+): Record<DayOfWeek, DailyLogDayStatus & { shortLabel: string }> {
+  const slots = getActiveWorkWeekDates(refDate);
+  const allLogs = getTeacherAllLogs(teacher);
+  const result = {} as Record<DayOfWeek, DailyLogDayStatus & { shortLabel: string }>;
+
+  slots.forEach((slot) => {
+    const dated = allLogs[slot.date];
+    const legacySlot = teacher.days?.[slot.day];
+    if (dated && dated.isFilled) {
+      result[slot.day] = {
+        day: slot.day,
+        date: slot.date,
+        shortLabel: slot.shortLabel,
+        isFilled: true,
+        filledAt: dated.filledAt,
+        characterValue: dated.characterValue,
+        habitValue: dated.habitValue,
+        reflection: dated.reflection,
+        notes: dated.notes,
+      };
+    } else if (legacySlot && legacySlot.isFilled && legacySlot.date === slot.date) {
+      result[slot.day] = {
+        ...legacySlot,
+        day: slot.day,
+        date: slot.date,
+        shortLabel: slot.shortLabel,
+      };
+    } else {
+      result[slot.day] = {
+        day: slot.day,
+        date: slot.date,
+        shortLabel: slot.shortLabel,
+        isFilled: false,
+      };
+    }
+  });
+
+  return result;
 }
 
 export interface MonthlyWeekBucket {
@@ -391,11 +500,13 @@ export function getSchoolOverallProgressAnalytics(
     };
   });
 
-  const dailyDistribution = VALID_WORK_DAYS.map((day) => {
-    const filledCount = teachers.filter((t) => t.days?.[day]?.isFilled).length;
+  const dailyDistribution = getActiveWorkWeekDates().map((slot) => {
+    const filledCount = teachers.filter(
+      (t) => getTeacherActiveWeekDays(t)[slot.day]?.isFilled
+    ).length;
     const total = teachers.length;
     const percentage = total > 0 ? Math.round((filledCount / total) * 100) : 0;
-    return { day, filledCount, total, percentage };
+    return { day: slot.day, date: slot.date, shortLabel: slot.shortLabel, filledCount, total, percentage };
   });
 
   let perfect100 = 0;

@@ -53,7 +53,7 @@ service cloud.firestore {
              data.keys().hasOnly([
                'name', 'tagline', 'logoInitial', 'academicYear', 'address',
                'phone', 'website', 'principalName', 'principalNip',
-               'principalTitle', 'heroImageUrl', 'updatedAt'
+               'principalTitle', 'heroImageUrl', 'logoUrl', 'updatedAt'
              ]) &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
              data.tagline is string && data.tagline.size() <= 300 &&
@@ -65,7 +65,8 @@ service cloud.firestore {
              (!('website' in data) || (data.website is string && data.website.size() <= 200)) &&
              (!('principalNip' in data) || (data.principalNip is string && data.principalNip.size() <= 80)) &&
              (!('principalTitle' in data) || (data.principalTitle is string && data.principalTitle.size() <= 150)) &&
-             (!('heroImageUrl' in data) || (data.heroImageUrl is string && data.heroImageUrl.size() <= 750000));
+             (!('heroImageUrl' in data) || (data.heroImageUrl is string && data.heroImageUrl.size() <= 750000)) &&
+             (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 250000));
     }
 
     function isValidScheduleSettings(data) {
@@ -75,7 +76,9 @@ service cloud.firestore {
                'weeklyResumeDay', 'weeklyResumeTime', 'schoolName',
                'schoolCoordinatorName', 'coordinatorContact',
                'adminWhatsAppNumber', 'adminWhatsAppName', 'autoSendAdminSummary',
-               'whatsappGatewayUrl', 'lastAutoReminderDate', 'updatedAt'
+               'whatsappGatewayUrl', 'lastAutoReminderDate',
+               'waReminderTemplate', 'waDailyReminderTemplate', 'waAppreciationTemplate',
+               'certificateTitle', 'certificateBodyText', 'updatedAt'
              ]) &&
              data.autoReminderDaily is bool &&
              data.dailyReminderTime is string && data.dailyReminderTime.size() <= 20 &&
@@ -89,7 +92,12 @@ service cloud.firestore {
              (!('adminWhatsAppName' in data) || (data.adminWhatsAppName is string && data.adminWhatsAppName.size() <= 150)) &&
              (!('autoSendAdminSummary' in data) || data.autoSendAdminSummary is bool) &&
              (!('whatsappGatewayUrl' in data) || (data.whatsappGatewayUrl is string && data.whatsappGatewayUrl.size() <= 500)) &&
-             (!('lastAutoReminderDate' in data) || (data.lastAutoReminderDate is string && data.lastAutoReminderDate.size() <= 40));
+             (!('lastAutoReminderDate' in data) || (data.lastAutoReminderDate is string && data.lastAutoReminderDate.size() <= 40)) &&
+             (!('waReminderTemplate' in data) || (data.waReminderTemplate is string && data.waReminderTemplate.size() <= 2000)) &&
+             (!('waDailyReminderTemplate' in data) || (data.waDailyReminderTemplate is string && data.waDailyReminderTemplate.size() <= 2000)) &&
+             (!('waAppreciationTemplate' in data) || (data.waAppreciationTemplate is string && data.waAppreciationTemplate.size() <= 2000)) &&
+             (!('certificateTitle' in data) || (data.certificateTitle is string && data.certificateTitle.size() <= 200)) &&
+             (!('certificateBodyText' in data) || (data.certificateBodyText is string && data.certificateBodyText.size() <= 1000));
     }
 
     function isValidSheetsConfig(data) {

@@ -11,8 +11,10 @@ import {
   TeacherStaff,
 } from '../types';
 import {
+  buildEmptyActiveWeekDays,
   getDayNameIndonesian,
   getTeacherAllLogs,
+  getTodayDateISO,
   toDayOfWeekOrNull,
 } from '../utils/calendarStats';
 import { clearAccessToken, getAccessToken } from './firebaseAuth';
@@ -47,13 +49,7 @@ function safeSheetCell(val: string | undefined | null, maxLen: number = 45000): 
 }
 
 function buildEmptyDays(): Record<DayOfWeek, DailyLogDayStatus> {
-  return {
-    Senin: { day: 'Senin', date: '2026-11-09', isFilled: false },
-    Selasa: { day: 'Selasa', date: '2026-11-10', isFilled: false },
-    Rabu: { day: 'Rabu', date: '2026-11-11', isFilled: false },
-    Kamis: { day: 'Kamis', date: '2026-11-12', isFilled: false },
-    Jumat: { day: 'Jumat', date: '2026-11-13', isFilled: false },
-  };
+  return buildEmptyActiveWeekDays();
 }
 
 function buildMasterTabRows(data: FullAppDatabasePayload) {
@@ -148,6 +144,7 @@ function buildMasterTabRows(data: FullAppDatabasePayload) {
     ['principalNip', s.principalNip, nowIso],
     ['principalTitle', s.principalTitle, nowIso],
     ['heroImageUrl', safeSheetCell(s.heroImageUrl, 45000), nowIso],
+    ['logoUrl', safeSheetCell(s.logoUrl, 45000), nowIso],
   ];
 
   // 4. Master_Nilai_Habits
@@ -188,6 +185,11 @@ function buildMasterTabRows(data: FullAppDatabasePayload) {
     ['autoSendAdminSummary', String(Boolean(cfg.autoSendAdminSummary)), 'Otomatis kirim rekap info harian ke No. Admin WA'],
     ['whatsappGatewayUrl', cfg.whatsappGatewayUrl || '', 'URL Webhook / Gateway WA Otomatis (Opsional)'],
     ['lastAutoReminderDate', cfg.lastAutoReminderDate || '', 'Tanggal pengiriman WA otomatis harian terakhir'],
+    ['waReminderTemplate', cfg.waReminderTemplate || '', 'Template Teks Pengingat WA Guru'],
+    ['waDailyReminderTemplate', cfg.waDailyReminderTemplate || '', 'Template Teks WA Otomatis Harian'],
+    ['waAppreciationTemplate', cfg.waAppreciationTemplate || '', 'Template Teks WA Apresiasi & Sertifikat 100%'],
+    ['certificateTitle', cfg.certificateTitle || '', 'Judul Sertifikat Penghargaan 100%'],
+    ['certificateBodyText', cfg.certificateBodyText || '', 'Kalimat Utama Sertifikat Penghargaan'],
   ];
 
   // 6. Master_Admin (Registered Email Admins & Dummy Admin Accounts)
@@ -458,6 +460,10 @@ function parseMasterSheetRanges(
       schoolMap.heroImageUrl && schoolMap.heroImageUrl !== '[GAMBAR_TERSIMPAN_DI_CLOUD_FIRESTORE]'
         ? schoolMap.heroImageUrl
         : fallbackData.schoolIdentity.heroImageUrl;
+    const parsedLogo =
+      schoolMap.logoUrl && schoolMap.logoUrl !== '[GAMBAR_TERSIMPAN_DI_CLOUD_FIRESTORE]'
+        ? schoolMap.logoUrl
+        : fallbackData.schoolIdentity.logoUrl;
 
     result.schoolIdentity = {
       name: schoolMap.name || fallbackData.schoolIdentity.name,
@@ -471,6 +477,7 @@ function parseMasterSheetRanges(
       principalNip: schoolMap.principalNip || fallbackData.schoolIdentity.principalNip,
       principalTitle: schoolMap.principalTitle || fallbackData.schoolIdentity.principalTitle,
       heroImageUrl: parsedHero,
+      logoUrl: parsedLogo,
     };
   }
 
@@ -505,12 +512,13 @@ function parseMasterSheetRanges(
   if (settingValues && settingValues.length > 1) {
     const sMap: Record<string, string> = {};
     settingValues.slice(1).forEach((row) => {
-      if (row[0]) sMap[row[0]] = row[1] || '';
+      const key = String(row[0] ?? '').trim();
+      if (key) sMap[key] = row[1] !== undefined && row[1] !== null ? String(row[1]).trim() : '';
     });
     result.settings = {
-      autoReminderDaily: sMap.autoReminderDaily === 'true',
+      autoReminderDaily: (sMap.autoReminderDaily || '').toLowerCase() === 'true',
       dailyReminderTime: sMap.dailyReminderTime || fallbackData.settings.dailyReminderTime,
-      autoWeeklyResume: sMap.autoWeeklyResume === 'true',
+      autoWeeklyResume: (sMap.autoWeeklyResume || '').toLowerCase() === 'true',
       weeklyResumeDay: sMap.weeklyResumeDay === 'Sabtu' ? 'Sabtu' : 'Jumat',
       weeklyResumeTime: sMap.weeklyResumeTime || fallbackData.settings.weeklyResumeTime,
       schoolName: sMap.schoolName || fallbackData.settings.schoolName,
@@ -518,9 +526,14 @@ function parseMasterSheetRanges(
       coordinatorContact: sMap.coordinatorContact || fallbackData.settings.coordinatorContact,
       adminWhatsAppNumber: sMap.adminWhatsAppNumber || sMap.coordinatorContact || fallbackData.settings.adminWhatsAppNumber || '',
       adminWhatsAppName: sMap.adminWhatsAppName || fallbackData.settings.adminWhatsAppName || 'Admin Utama Avicenna',
-      autoSendAdminSummary: sMap.autoSendAdminSummary === 'true',
+      autoSendAdminSummary: (sMap.autoSendAdminSummary || '').toLowerCase() === 'true',
       whatsappGatewayUrl: sMap.whatsappGatewayUrl || fallbackData.settings.whatsappGatewayUrl || '',
       lastAutoReminderDate: sMap.lastAutoReminderDate || fallbackData.settings.lastAutoReminderDate || '',
+      waReminderTemplate: sMap.waReminderTemplate || fallbackData.settings.waReminderTemplate || '',
+      waDailyReminderTemplate: sMap.waDailyReminderTemplate || fallbackData.settings.waDailyReminderTemplate || '',
+      waAppreciationTemplate: sMap.waAppreciationTemplate || fallbackData.settings.waAppreciationTemplate || '',
+      certificateTitle: sMap.certificateTitle || fallbackData.settings.certificateTitle || '',
+      certificateBodyText: sMap.certificateBodyText || fallbackData.settings.certificateBodyText || '',
     };
   }
 
@@ -529,24 +542,28 @@ function parseMasterSheetRanges(
     const teacherMap = new Map<string, TeacherStaff>();
 
     userValues.slice(1).forEach((row) => {
-      const [id, name, nip, role, unit, phoneNumber, email, avatarUrl, lastRem, lastApp] = row;
+      const [idRaw, nameRaw, nipRaw, roleRaw, unitRaw, phoneRaw, emailRaw, avatarRaw, lastRemRaw, lastAppRaw] = row;
+      const id = String(idRaw ?? '').trim();
+      const name = String(nameRaw ?? '').trim();
       if (!id || !name) return;
       const validUnits: SchoolUnit[] = ['SD Avicenna', 'SMP Avicenna', 'SMA Avicenna', 'Staf & Operasional'];
-      const safeUnit = validUnits.includes(unit as SchoolUnit) ? (unit as SchoolUnit) : 'SMP Avicenna';
+      const unitStr = String(unitRaw ?? '').trim();
+      const safeUnit = validUnits.includes(unitStr as SchoolUnit) ? (unitStr as SchoolUnit) : 'SMP Avicenna';
+      const avatarUrl = String(avatarRaw ?? '').trim();
       teacherMap.set(id, {
         id,
         name,
-        nip: nip || '',
-        role: role || 'Guru',
+        nip: String(nipRaw ?? '').trim(),
+        role: String(roleRaw ?? '').trim() || 'Guru',
         unit: safeUnit,
-        phoneNumber: phoneNumber || '',
-        email: email || '',
+        phoneNumber: String(phoneRaw ?? '').trim(),
+        email: String(emailRaw ?? '').trim(),
         avatarUrl:
           avatarUrl && avatarUrl !== '[GAMBAR_TERSIMPAN_DI_CLOUD_FIRESTORE]' ? avatarUrl : undefined,
         days: buildEmptyDays(),
         dailyLogs: {},
-        lastReminderSentAt: lastRem || undefined,
-        lastAppreciationSentAt: lastApp || undefined,
+        lastReminderSentAt: String(lastRemRaw ?? '').trim() || undefined,
+        lastAppreciationSentAt: String(lastAppRaw ?? '').trim() || undefined,
       });
     });
 
@@ -559,7 +576,7 @@ function parseMasterSheetRanges(
         const cleanDate =
           dateRaw && /^\d{4}-\d{2}-\d{2}$/.test(String(dateRaw).trim())
             ? String(dateRaw).trim()
-            : '2026-11-12';
+            : getTodayDateISO();
         const dayLabel = (dayRaw && String(dayRaw).trim()) || getDayNameIndonesian(cleanDate);
 
         if (!teacher.dailyLogs) teacher.dailyLogs = {};

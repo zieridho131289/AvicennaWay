@@ -2,8 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   Check,
   Clock,
+  FileText,
   PhoneCall,
   Radio,
+  RotateCcw,
   Save,
   Send,
   ShieldCheck,
@@ -15,6 +17,11 @@ import { getStoredWaGatewayToken, saveWaGatewayToken } from '../services/storage
 import { formatIndonesianDateFull, getTodayDateISO } from '../utils/calendarStats';
 import {
   createWhatsAppUrl,
+  DEFAULT_CERTIFICATE_BODY,
+  DEFAULT_CERTIFICATE_TITLE,
+  DEFAULT_WA_APPRECIATION_TEMPLATE,
+  DEFAULT_WA_DAILY_REMINDER_TEMPLATE,
+  DEFAULT_WA_REMINDER_TEMPLATE,
   dispatchWhatsAppViaGateway,
   formatDisplayPhoneNumber,
   generateAdminDailySummaryMessage,
@@ -40,6 +47,13 @@ export const ReminderScheduleSettingsModal: React.FC<
     autoSendAdminSummary:
       settings.autoSendAdminSummary !== undefined ? settings.autoSendAdminSummary : true,
     whatsappGatewayUrl: settings.whatsappGatewayUrl || '',
+    waReminderTemplate: settings.waReminderTemplate || DEFAULT_WA_REMINDER_TEMPLATE,
+    waDailyReminderTemplate:
+      settings.waDailyReminderTemplate || DEFAULT_WA_DAILY_REMINDER_TEMPLATE,
+    waAppreciationTemplate:
+      settings.waAppreciationTemplate || DEFAULT_WA_APPRECIATION_TEMPLATE,
+    certificateTitle: settings.certificateTitle || DEFAULT_CERTIFICATE_TITLE,
+    certificateBodyText: settings.certificateBodyText || DEFAULT_CERTIFICATE_BODY,
   });
   const [gatewayToken, setGatewayToken] = useState<string>(getStoredWaGatewayToken());
   const [isSaved, setIsSaved] = useState(false);
@@ -385,6 +399,128 @@ export const ReminderScheduleSettingsModal: React.FC<
                 }
                 className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
               />
+            </div>
+          </div>
+
+          {/* Customizable WA & Certificate Wording Section */}
+          <div className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 space-y-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/70 pb-2.5">
+              <div>
+                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-amber-700" />
+                  <span>Setting Kata-Kata Teks WA &amp; Sertifikat Apresiasi</span>
+                </h3>
+                <p className="text-[11px] text-slate-600">
+                  Sesuaikan kalimat pengingat WA guru, pesan apresiasi 100%, dan isi teks sertifikat.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    waReminderTemplate: DEFAULT_WA_REMINDER_TEMPLATE,
+                    waDailyReminderTemplate: DEFAULT_WA_DAILY_REMINDER_TEMPLATE,
+                    waAppreciationTemplate: DEFAULT_WA_APPRECIATION_TEMPLATE,
+                    certificateTitle: DEFAULT_CERTIFICATE_TITLE,
+                    certificateBodyText: DEFAULT_CERTIFICATE_BODY,
+                  }))
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 rounded-lg text-[11px] font-semibold shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset Kata Default</span>
+              </button>
+            </div>
+
+            <div className="text-[10px] text-slate-600 bg-white border border-amber-200/80 rounded-lg p-2 leading-relaxed">
+              <strong className="text-slate-800">Variabel Otomatis yang Dapat Dipakai:</strong>{' '}
+              <code className="text-emerald-800">{'{nama}'}</code>,{' '}
+              <code className="text-emerald-800">{'{unit}'}</code>,{' '}
+              <code className="text-emerald-800">{'{jabatan}'}</code>,{' '}
+              <code className="text-emerald-800">{'{progres}'}</code>,{' '}
+              <code className="text-emerald-800">{'{hari_terisi}'}</code>,{' '}
+              <code className="text-emerald-800">{'{hari_kosong}'}</code>,{' '}
+              <code className="text-emerald-800">{'{pekan_aktif}'}</code>,{' '}
+              <code className="text-emerald-800">{'{tanggal}'}</code>,{' '}
+              <code className="text-emerald-800">{'{koordinator}'}</code>,{' '}
+              <code className="text-emerald-800">{'{admin_wa}'}</code>,{' '}
+              <code className="text-emerald-800">{'{judul_sertifikat}'}</code>,{' '}
+              <code className="text-emerald-800">{'{kalimat_sertifikat}'}</code>,{' '}
+              <code className="text-emerald-800">{'{link}'}</code>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
+                  Judul Utama Sertifikat Apresiasi 100%:
+                </label>
+                <input
+                  type="text"
+                  value={form.certificateTitle || ''}
+                  onChange={(e) =>
+                    setForm({ ...form, certificateTitle: e.target.value })
+                  }
+                  placeholder="Contoh: BINTANG AVICENNA WAY"
+                  className="w-full text-xs px-3 py-2 border border-amber-300 rounded-lg bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
+                  Kalimat Kutipan pada Sertifikat &amp; WA Sertifikat:
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.certificateBodyText || ''}
+                  onChange={(e) =>
+                    setForm({ ...form, certificateBodyText: e.target.value })
+                  }
+                  className="w-full text-xs p-2.5 border border-amber-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
+                  Template Teks WA Apresiasi &amp; Sertifikat (100%):
+                </label>
+                <textarea
+                  rows={4}
+                  value={form.waAppreciationTemplate || ''}
+                  onChange={(e) =>
+                    setForm({ ...form, waAppreciationTemplate: e.target.value })
+                  }
+                  className="w-full text-xs p-2.5 border border-amber-300 rounded-lg bg-white font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
+                  Template Teks WA Pengingat Mingguan / Personal Guru:
+                </label>
+                <textarea
+                  rows={4}
+                  value={form.waReminderTemplate || ''}
+                  onChange={(e) =>
+                    setForm({ ...form, waReminderTemplate: e.target.value })
+                  }
+                  className="w-full text-xs p-2.5 border border-amber-300 rounded-lg bg-white font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
+                  Template Teks WA Otomatis Harian (Belum Isi Hari Ini):
+                </label>
+                <textarea
+                  rows={4}
+                  value={form.waDailyReminderTemplate || ''}
+                  onChange={(e) =>
+                    setForm({ ...form, waDailyReminderTemplate: e.target.value })
+                  }
+                  className="w-full text-xs p-2.5 border border-amber-300 rounded-lg bg-white font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
             </div>
           </div>
 

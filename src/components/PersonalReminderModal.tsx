@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, Calendar, Check, Copy, ExternalLink, MessageSquare, Send, Sparkles, X } from 'lucide-react';
-import { ReminderTone, TeacherStaff } from '../types';
+import { ReminderScheduleSettings, ReminderTone, TeacherStaff } from '../types';
 import {
   createWhatsAppUrl,
   formatDisplayPhoneNumber,
@@ -15,6 +15,7 @@ interface PersonalReminderModalProps {
   onReminderSent: (teacherId: string) => void;
   coordinatorName: string;
   adminWhatsAppNumber?: string;
+  settings?: ReminderScheduleSettings;
 }
 
 export const PersonalReminderModal: React.FC<PersonalReminderModalProps> = ({
@@ -23,6 +24,7 @@ export const PersonalReminderModal: React.FC<PersonalReminderModalProps> = ({
   onReminderSent,
   coordinatorName,
   adminWhatsAppNumber,
+  settings,
 }) => {
   const [tone, setTone] = useState<ReminderTone>('friendly');
   const [customNote, setCustomNote] = useState<string>('');
@@ -38,7 +40,8 @@ export const PersonalReminderModal: React.FC<PersonalReminderModalProps> = ({
     coordinatorName,
     tone,
     customNote,
-    adminWhatsAppNumber
+    adminWhatsAppNumber,
+    settings
   );
 
   const waUrl = createWhatsAppUrl(teacher.phoneNumber, messageText);

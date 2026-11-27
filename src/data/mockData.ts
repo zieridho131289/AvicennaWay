@@ -20,6 +20,7 @@ export const DEFAULT_SCHOOL_IDENTITY: SchoolIdentity = {
   principalNip: '19780512 200212 1 003',
   principalTitle: 'Koordinator Avicenna Way & Kepala Lembaga',
   heroImageUrl: '/src/assets/images/avicenna_school_campus_1794464193346.jpg',
+  logoUrl: '',
 };
 
 export const DEFAULT_AVICENNA_VALUES: AvicennaValueItem[] = [
@@ -541,6 +542,55 @@ export const INITIAL_SCHEDULE_SETTINGS: ReminderScheduleSettings = {
   adminWhatsAppNumber: '081211223344',
   adminWhatsAppName: 'Admin Utama Avicenna',
   autoSendAdminSummary: true,
+  waReminderTemplate: `Halo Bapak/Ibu *{nama}* ({unit}) 👋
+
+Semoga harinya menyenangkan! Mengingatkan kembali untuk kelengkapan *Daily Log Avicenna Way* pekan aktif ({pekan_aktif}):
+
+Saat ini progres Bapak/Ibu berada di *{progres}%* ({hari_terisi}/5 hari).
+👉 Belum terisi untuk hari: *{hari_kosong}*
+
+Yuk sempatkan 2 menit untuk mengisi refleksi harian hari ini:
+🔗 {link}
+{admin_wa}
+{catatan}
+Terima kasih banyak atas keteladanan Bapak/Ibu dalam menerapkan nilai-nilai luhur Avicenna Way! 🙏✨
+
+Salam,
+*{koordinator}*`,
+  waDailyReminderTemplate: `Assalamu'alaikum / Salam hangat Bapak/Ibu *{nama}* ({unit}) 🙏
+
+*Pengingat Harian Daily Log Avicenna Way & 7 Habits*
+📅 Hari/Tanggal: *{tanggal}*
+
+Sistem mendeteksi Bapak/Ibu *belum mengisi Daily Log untuk hari ini ({tanggal})*.
+Yuk sempatkan 2 menit untuk memilih tanggal hari ini pada kalender logbook dan mencatat refleksi karakter serta 7 Habits:
+🔗 {link}
+{admin_wa}
+{catatan}
+Terima kasih atas keteladanan dan komitmen Bapak/Ibu setiap hari! ✨
+
+Salam,
+*{koordinator}*`,
+  waAppreciationTemplate: `🎉 *SELAMAT! APRESIASI RESMI {judul_sertifikat}* 🌟
+
+Yth. Bapak/Ibu *{nama}*
+{jabatan} - {unit}
+
+Selamat! Bapak/Ibu telah mencapai *100% KELENGKAPAN DAILY LOG AVICENNA WAY* pada pekan aktif *{pekan_aktif}* secara konsisten dan berintegritas.
+
+"{kalimat_sertifikat}"
+
+🏆 *Lencana & Sertifikat Apresiasi Digital* Bapak/Ibu telah terbit dan dapat dilihat di:
+🔗 {link}
+
+Terima kasih atas dedikasi dan inspirasi yang selalu Bapak/Ibu berikan setiap hari! ✨
+
+Salam hormat & bangga,
+*{koordinator}*
+{sekolah}`,
+  certificateTitle: 'BINTANG AVICENNA WAY',
+  certificateBodyText:
+    'Atas keteladanan, konsistensi, dan integritas mencapai 100% kelengkapan Daily Log Avicenna Way & 7 Habits pekan ini, menunjukkan dedikasi nyata dalam pengamalan nilai karakter.',
 };
 
 export const INITIAL_REGISTERED_ADMINS: RegisteredAdmin[] = [

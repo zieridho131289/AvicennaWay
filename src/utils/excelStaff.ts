@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
-import { DayOfWeek, SchoolUnit, TeacherStaff } from '../types';
-import { getTodayDateISO } from './calendarStats';
+import { SchoolUnit, TeacherStaff } from '../types';
+import { buildEmptyActiveWeekDays, getTodayDateISO } from './calendarStats';
 import { getCompletionStats, normalizeWhatsAppNumber } from './whatsapp';
 
 export interface ParsedExcelTeacherRow {
@@ -27,13 +27,7 @@ function normalizeUnit(raw: string): SchoolUnit {
 }
 
 function buildEmptyWeekDays() {
-  return {
-    Senin: { day: 'Senin' as DayOfWeek, date: '2026-11-09', isFilled: false },
-    Selasa: { day: 'Selasa' as DayOfWeek, date: '2026-11-10', isFilled: false },
-    Rabu: { day: 'Rabu' as DayOfWeek, date: '2026-11-11', isFilled: false },
-    Kamis: { day: 'Kamis' as DayOfWeek, date: '2026-11-12', isFilled: false },
-    Jumat: { day: 'Jumat' as DayOfWeek, date: '2026-11-13', isFilled: false },
-  };
+  return buildEmptyActiveWeekDays();
 }
 
 function getFieldByAliases(row: Record<string, unknown>, aliases: string[]): string {

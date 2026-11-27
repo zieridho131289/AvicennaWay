@@ -61,6 +61,11 @@ export interface ReminderScheduleSettings {
   autoSendAdminSummary?: boolean;
   whatsappGatewayUrl?: string;
   lastAutoReminderDate?: string;
+  waReminderTemplate?: string;
+  waDailyReminderTemplate?: string;
+  waAppreciationTemplate?: string;
+  certificateTitle?: string;
+  certificateBodyText?: string;
 }
 
 export interface SchoolIdentity {
@@ -75,6 +80,7 @@ export interface SchoolIdentity {
   principalNip: string;
   principalTitle: string;
   heroImageUrl?: string;
+  logoUrl?: string;
 }
 
 export interface AvicennaValueItem {

@@ -16,6 +16,7 @@
         "principalNip": { "type": "string", "maxLength": 80 },
         "principalTitle": { "type": "string", "maxLength": 150 },
         "heroImageUrl": { "type": "string", "maxLength": 750000 },
+        "logoUrl": { "type": "string", "maxLength": 250000 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "tagline", "logoInitial", "academicYear", "principalName"]
@@ -38,6 +39,11 @@
         "autoSendAdminSummary": { "type": "boolean" },
         "whatsappGatewayUrl": { "type": "string", "maxLength": 500 },
         "lastAutoReminderDate": { "type": "string", "maxLength": 40 },
+        "waReminderTemplate": { "type": "string", "maxLength": 2000 },
+        "waDailyReminderTemplate": { "type": "string", "maxLength": 2000 },
+        "waAppreciationTemplate": { "type": "string", "maxLength": 2000 },
+        "certificateTitle": { "type": "string", "maxLength": 200 },
+        "certificateBodyText": { "type": "string", "maxLength": 1000 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["autoReminderDaily", "dailyReminderTime", "autoWeeklyResume", "weeklyResumeDay", "weeklyResumeTime"]

@@ -19,9 +19,11 @@ import {
 } from 'lucide-react';
 import { DayOfWeek, SchoolIdentity, TeacherStaff } from '../types';
 import {
+  getActiveWeekRangeLabel,
   getCurrentMonthKey,
   getIndonesianMonthLabel,
   getSchoolOverallProgressAnalytics,
+  getTeacherActiveWeekDays,
   shiftMonthKey,
 } from '../utils/calendarStats';
 import {
@@ -67,6 +69,7 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(getCurrentMonthKey());
   const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
 
+  const activeWeekLabel = useMemo(() => getActiveWeekRangeLabel(), []);
   const analytics = useMemo(
     () => getSchoolOverallProgressAnalytics(teachers, selectedMonthKey),
     [teachers, selectedMonthKey]
@@ -177,7 +180,7 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                   : 'Rekapitulasi & Reminder Kepatuhan Karakter'}
               </h1>
               <p className="text-xs text-slate-300 mt-0.5">
-                Periode Aktif: {getIndonesianMonthLabel(selectedMonthKey)} ·{' '}
+                Pekan Aktif Kalender: <strong className="text-white">{activeWeekLabel}</strong> ·{' '}
                 {schoolIdentity?.academicYear || 'Tahun Ajaran 2026/2027'}
               </p>
             </div>
@@ -216,7 +219,7 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Pekan Berjalan
+                Pekan Aktif ({activeWeekLabel})
               </button>
               <button
                 type="button"
@@ -447,7 +450,9 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                 Capaian per Unit Sekolah
               </span>
               <span className="text-[10px] text-slate-500">
-                {chartMode === 'weekly' ? 'Pekan Berjalan' : getIndonesianMonthLabel(selectedMonthKey)}
+                {chartMode === 'weekly'
+                  ? `Pekan ${activeWeekLabel}`
+                  : getIndonesianMonthLabel(selectedMonthKey)}
               </span>
             </div>
 
@@ -576,6 +581,7 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                 filteredTeachers.map((teacher) => {
                   const stats = getCompletionStats(teacher);
                   const missedDays = getMissedDays(teacher);
+                  const activeWeekDaysMap = getTeacherActiveWeekDays(teacher);
                   const is100 = stats.is100Percent;
                   const isExpanded = expandedReflectionId === teacher.id;
 
@@ -654,7 +660,7 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                           <div className="flex items-center gap-1.5">
                             {(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as DayOfWeek[]).map(
                               (day) => {
-                                const dayData = teacher.days[day];
+                                const dayData = activeWeekDaysMap[day];
                                 const isFilled = dayData?.isFilled;
 
                                 return (
@@ -775,7 +781,7 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                               {(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as DayOfWeek[]).map(
                                 (d) => {
-                                  const entry = teacher.days[d];
+                                  const entry = activeWeekDaysMap[d];
                                   return (
                                     <div
                                       key={d}

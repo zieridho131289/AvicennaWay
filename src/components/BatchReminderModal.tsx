@@ -82,7 +82,8 @@ export const BatchReminderModal: React.FC<BatchReminderModalProps> = ({
         todayISO,
         settings.adminWhatsAppName || coordinatorName,
         adminWaNumber,
-        customInfoNote.trim() || undefined
+        customInfoNote.trim() || undefined,
+        settings
       );
     }
     return generatePersonalReminderMessage(
@@ -90,7 +91,8 @@ export const BatchReminderModal: React.FC<BatchReminderModalProps> = ({
       settings.adminWhatsAppName || coordinatorName,
       'friendly',
       customInfoNote.trim() || undefined,
-      adminWaNumber
+      adminWaNumber,
+      settings
     );
   };
 

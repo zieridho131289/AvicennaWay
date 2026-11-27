@@ -380,6 +380,18 @@ export default function App() {
   const [autoWaBannerDismissed, setAutoWaBannerDismissed] = useState<boolean>(false);
   const autoDispatchTriggeredRef = useRef<string>('');
 
+  // Sync website favicon with uploaded school profile logo
+  useEffect(() => {
+    if (!schoolIdentity.logoUrl) return;
+    let link = document.querySelector("link[rel*='icon']") as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = schoolIdentity.logoUrl;
+  }, [schoolIdentity.logoUrl]);
+
   // Compute incomplete count (weekly + daily)
   const incompleteCount = teachers.filter((t) => !getCompletionStats(t).is100Percent).length;
   const adminWaNumber = normalizeWhatsAppNumber(
@@ -413,7 +425,9 @@ export default function App() {
           teacher,
           todayISO,
           settings.adminWhatsAppName || schoolIdentity.principalName,
-          adminWaNumber
+          adminWaNumber,
+          undefined,
+          settings
         );
         const res = await dispatchWhatsAppViaGateway(
           gatewayUrl,
@@ -1151,6 +1165,7 @@ export default function App() {
           onClose={() => setAppreciationTeacher(null)}
           onAppreciationSent={handleAppreciationSent}
           schoolIdentity={schoolIdentity}
+          settings={settings}
         />
       )}
 
@@ -1162,6 +1177,7 @@ export default function App() {
           onReminderSent={handleReminderSent}
           coordinatorName={settings.adminWhatsAppName || schoolIdentity.principalName}
           adminWhatsAppNumber={adminWaNumber}
+          settings={settings}
         />
       )}
 

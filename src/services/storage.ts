@@ -21,6 +21,7 @@ import {
 } from '../types';
 import {
   formatLocalDateISO,
+  getActiveWorkWeekDates,
   getDayNameIndonesian,
   getTodayDateISO,
   toDayOfWeekOrNull,
@@ -320,7 +321,8 @@ export function submitDailyLog(
       let targetDate = selectedDateOrDay;
       if (!isIsoDate) {
         const legacyDay = selectedDateOrDay as DayOfWeek;
-        targetDate = t.days?.[legacyDay]?.date || getTodayDateISO();
+        const activeSlot = getActiveWorkWeekDates().find((s) => s.day === legacyDay);
+        targetDate = activeSlot?.date || t.days?.[legacyDay]?.date || getTodayDateISO();
       }
       const dayLabel = getDayNameIndonesian(targetDate);
       const dayOfWeek = toDayOfWeekOrNull(targetDate);
@@ -343,7 +345,8 @@ export function submitDailyLog(
 
       const nextDays = { ...t.days };
       if (dayOfWeek) {
-        const currentSlotDate = nextDays[dayOfWeek]?.date || '2026-11-09';
+        const activeSlot = getActiveWorkWeekDates().find((s) => s.day === dayOfWeek);
+        const currentSlotDate = nextDays[dayOfWeek]?.date || activeSlot?.date || getTodayDateISO();
         if (targetDate >= currentSlotDate) {
           nextDays[dayOfWeek] = {
             day: dayOfWeek,

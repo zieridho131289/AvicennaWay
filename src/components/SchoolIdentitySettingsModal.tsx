@@ -32,7 +32,9 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
   const [form, setForm] = useState<SchoolIdentity>(identity);
   const [isSaved, setIsSaved] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +93,55 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
       };
       img.onerror = () => {
         setForm((prev) => ({ ...prev, heroImageUrl: rawUrl }));
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setLogoUploadError('Harap pilih file gambar logo (PNG, JPG, WebP, atau SVG).');
+      return;
+    }
+
+    if (file.size > 3 * 1024 * 1024) {
+      setLogoUploadError('Ukuran file logo maksimal 3 MB.');
+      return;
+    }
+
+    setLogoUploadError(null);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const rawUrl = event.target?.result as string;
+      if (!rawUrl) return;
+
+      const img = new Image();
+      img.onload = () => {
+        const maxSize = 192;
+        const scale = Math.min(maxSize / Math.max(img.width, img.height), 1);
+        const targetW = Math.max(32, Math.round(img.width * scale));
+        const targetH = Math.max(32, Math.round(img.height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          const pngUrl = canvas.toDataURL('image/png');
+          setForm((prev) => ({ ...prev, logoUrl: pngUrl }));
+        } else {
+          setForm((prev) => ({ ...prev, logoUrl: rawUrl }));
+        }
+      };
+      img.onerror = () => {
+        setLogoUploadError('Gagal memproses file gambar logo.');
       };
       img.src = rawUrl;
     };
@@ -217,6 +268,79 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                 placeholder="https://contoh.sch.id/gedung-sekolah.jpg"
                 className="w-full text-xs px-3 py-1.5 border border-slate-300 rounded-lg font-mono bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
+            </div>
+          </div>
+
+          {/* SECTION 1B: LOGO PROFIL WEBSITE */}
+          <div className="space-y-3 bg-emerald-50/50 border border-emerald-200 rounded-xl p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-emerald-700" />
+                <span>Logo Profil Website (Tampil di Navbar, Favicon &amp; Sertifikat)</span>
+              </h4>
+              {form.logoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
+                  className="text-[11px] font-semibold text-rose-700 hover:underline inline-flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Pakai Inisial Saja</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              {/* Live Brand Badge Preview */}
+              <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-2xs shrink-0">
+                {form.logoUrl ? (
+                  <img
+                    src={form.logoUrl}
+                    alt="Pratinjau Logo Website"
+                    className="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-white"
+                  />
+                ) : (
+                  <span className="w-10 h-10 rounded-lg bg-emerald-800 text-white flex items-center justify-center font-bold text-sm">
+                    {form.logoInitial || 'AW'}
+                  </span>
+                )}
+                <div className="text-left">
+                  <div className="text-xs font-bold text-slate-900 max-w-[160px] truncate">
+                    {form.name || 'Avicenna Way'}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    {form.logoUrl ? 'Logo Gambar Aktif' : 'Menggunakan Inisial'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1 w-full space-y-2">
+                <input
+                  type="file"
+                  ref={logoInputRef}
+                  onChange={handleLogoUpload}
+                  accept="image/*"
+                  className="hidden"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload Logo Website</span>
+                  </button>
+                  <span className="text-[10px] text-slate-500">
+                    PNG/JPG/WebP (otomatis dioptimasi 192×192 px)
+                  </span>
+                </div>
+                {logoUploadError && (
+                  <div className="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1 rounded border border-rose-200">
+                    {logoUploadError}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 

@@ -1,12 +1,83 @@
 import { DayOfWeek, ReminderScheduleSettings, ReminderTone, TeacherStaff } from '../types';
-import { formatIndonesianDateFull, getTeacherAllLogs } from './calendarStats';
+import {
+  formatIndonesianDateFull,
+  getActiveWeekRangeLabel,
+  getTeacherActiveWeekDays,
+  getTeacherAllLogs,
+  getTodayDateISO,
+} from './calendarStats';
+
+export const DEFAULT_CERTIFICATE_TITLE = 'BINTANG AVICENNA WAY';
+
+export const DEFAULT_CERTIFICATE_BODY =
+  'Atas keteladanan, konsistensi, dan integritas mencapai 100% kelengkapan Daily Log Avicenna Way & 7 Habits pekan ini, menunjukkan dedikasi nyata dalam pengamalan nilai karakter.';
+
+export const DEFAULT_WA_REMINDER_TEMPLATE = `Halo Bapak/Ibu *{nama}* ({unit}) 👋
+
+Semoga harinya menyenangkan! Mengingatkan kembali untuk kelengkapan *Daily Log Avicenna Way* pekan aktif ({pekan_aktif}):
+
+Saat ini progres Bapak/Ibu berada di *{progres}%* ({hari_terisi}/5 hari).
+👉 Belum terisi untuk hari: *{hari_kosong}*
+
+Yuk sempatkan 2 menit untuk mengisi refleksi harian hari ini:
+🔗 {link}
+{admin_wa}
+{catatan}
+Terima kasih banyak atas keteladanan Bapak/Ibu dalam menerapkan nilai-nilai luhur Avicenna Way! 🙏✨
+
+Salam,
+*{koordinator}*`;
+
+export const DEFAULT_WA_DAILY_REMINDER_TEMPLATE = `Assalamu'alaikum / Salam hangat Bapak/Ibu *{nama}* ({unit}) 🙏
+
+*Pengingat Harian Daily Log Avicenna Way & 7 Habits*
+📅 Hari/Tanggal: *{tanggal}*
+
+Sistem mendeteksi Bapak/Ibu *belum mengisi Daily Log untuk hari ini ({tanggal})*.
+Yuk sempatkan 2 menit untuk memilih tanggal hari ini pada kalender logbook dan mencatat refleksi karakter serta 7 Habits:
+🔗 {link}
+{admin_wa}
+{catatan}
+Terima kasih atas keteladanan dan komitmen Bapak/Ibu setiap hari! ✨
+
+Salam,
+*{koordinator}*`;
+
+export const DEFAULT_WA_APPRECIATION_TEMPLATE = `🎉 *SELAMAT! APRESIASI RESMI {judul_sertifikat}* 🌟
+
+Yth. Bapak/Ibu *{nama}*
+{jabatan} - {unit}
+
+Selamat! Bapak/Ibu telah mencapai *100% KELENGKAPAN DAILY LOG AVICENNA WAY* pada pekan aktif *{pekan_aktif}* secara konsisten dan berintegritas.
+
+"{kalimat_sertifikat}"
+
+🏆 *Lencana & Sertifikat Apresiasi Digital* Bapak/Ibu telah terbit dan dapat dilihat di:
+🔗 {link}
+
+Terima kasih atas dedikasi dan inspirasi yang selalu Bapak/Ibu berikan setiap hari! ✨
+
+Salam hormat & bangga,
+*{koordinator}*
+{sekolah}`;
+
+export function renderWhatsAppTemplate(
+  template: string,
+  variables: Record<string, string>
+): string {
+  let rendered = template;
+  Object.entries(variables).forEach(([key, value]) => {
+    rendered = rendered.split(`{${key}}`).join(value);
+  });
+  return rendered.replace(/\n{3,}/g, '\n\n').trim();
+}
 
 /**
  * Normalizes phone number into international WhatsApp standard (e.g. 628123456789)
  */
-export function normalizeWhatsAppNumber(rawNumber: string): string {
-  if (!rawNumber) return '';
-  let cleaned = rawNumber.replace(/[^0-9]/g, '');
+export function normalizeWhatsAppNumber(rawNumber: unknown): string {
+  if (rawNumber === null || rawNumber === undefined || rawNumber === '') return '';
+  let cleaned = String(rawNumber).replace(/[^0-9]/g, '');
 
   if (cleaned.startsWith('0')) {
     cleaned = '62' + cleaned.slice(1);
@@ -20,8 +91,9 @@ export function normalizeWhatsAppNumber(rawNumber: string): string {
 /**
  * Formats WhatsApp number for pretty display (e.g. +62 812-3456-7890)
  */
-export function formatDisplayPhoneNumber(rawNumber: string): string {
-  const normalized = normalizeWhatsAppNumber(rawNumber);
+export function formatDisplayPhoneNumber(rawNumber: unknown): string {
+  const rawStr = rawNumber === null || rawNumber === undefined ? '' : String(rawNumber).trim();
+  const normalized = normalizeWhatsAppNumber(rawStr);
   if (!normalized) return '-';
   if (normalized.startsWith('62')) {
     const rest = normalized.slice(2);
@@ -30,19 +102,20 @@ export function formatDisplayPhoneNumber(rawNumber: string): string {
     }
     return `+62 ${rest}`;
   }
-  return rawNumber;
+  return rawStr;
 }
 
 /**
- * Lists the days of the week that the teacher hasn't filled yet
+ * Lists the days of the real active calendar week that the teacher hasn't filled yet
  */
 export function getMissedDays(teacher: TeacherStaff): DayOfWeek[] {
   const weekDays: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
-  return weekDays.filter((day) => !teacher.days[day]?.isFilled);
+  const activeWeekDays = getTeacherActiveWeekDays(teacher);
+  return weekDays.filter((day) => !activeWeekDays[day]?.isFilled);
 }
 
 /**
- * Calculates filling percentage for active week
+ * Calculates filling percentage strictly for the real active calendar week (Senin - Jumat)
  */
 export function getCompletionStats(teacher: TeacherStaff): {
   filledCount: number;
@@ -52,10 +125,11 @@ export function getCompletionStats(teacher: TeacherStaff): {
   missedDays: DayOfWeek[];
 } {
   const weekDays: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
-  const filledCount = weekDays.filter((day) => teacher.days[day]?.isFilled).length;
+  const activeWeekDays = getTeacherActiveWeekDays(teacher);
+  const filledCount = weekDays.filter((day) => activeWeekDays[day]?.isFilled).length;
   const totalDays = weekDays.length;
   const percentage = Math.round((filledCount / totalDays) * 100);
-  const missedDays = getMissedDays(teacher);
+  const missedDays = weekDays.filter((day) => !activeWeekDays[day]?.isFilled);
 
   return {
     filledCount,
@@ -89,41 +163,71 @@ export function getTeachersFilledOnDate(
 }
 
 /**
- * Generates personal reminder text for WhatsApp
+ * Generates personal reminder text for WhatsApp (supports custom admin template)
  */
 export function generatePersonalReminderMessage(
   teacher: TeacherStaff,
   coordinatorName: string = 'Tim Kurikulum Avicenna',
   tone: ReminderTone = 'friendly',
   customNote?: string,
-  adminWhatsAppNumber?: string
+  adminWhatsAppNumber?: string,
+  settings?: ReminderScheduleSettings
 ): string {
   const missedDays = getMissedDays(teacher);
   const missedDaysStr = missedDays.length > 0 ? missedDays.join(', ') : 'beberapa hari';
   const { percentage, filledCount } = getCompletionStats(teacher);
-  const adminWaInfo = adminWhatsAppNumber
-    ? `\n📞 Kontak Admin WA: wa.me/${normalizeWhatsAppNumber(adminWhatsAppNumber)}`
+  const activeWeekLabel = getActiveWeekRangeLabel();
+  const todayLabel = formatIndonesianDateFull(getTodayDateISO());
+  const normalizedAdminWa = normalizeWhatsAppNumber(
+    adminWhatsAppNumber || settings?.adminWhatsAppNumber || settings?.coordinatorContact || ''
+  );
+  const adminWaInfo = normalizedAdminWa
+    ? `📞 Kontak Admin WA: wa.me/${normalizedAdminWa}`
     : '';
+  const schoolName = settings?.schoolName || 'Sekolah Avicenna Leadership';
+  const portalUrl = 'https://avicenna.sch.id/daily-log';
+
+  if (tone === 'friendly' && settings?.waReminderTemplate?.trim()) {
+    return renderWhatsAppTemplate(settings.waReminderTemplate, {
+      nama: teacher.name,
+      unit: teacher.unit,
+      jabatan: teacher.role || 'Guru',
+      nip: teacher.nip || '-',
+      progres: String(percentage),
+      hari_terisi: String(filledCount),
+      hari_kosong: missedDaysStr,
+      pekan_aktif: activeWeekLabel,
+      tanggal: todayLabel,
+      koordinator: coordinatorName,
+      sekolah: schoolName,
+      admin_wa: adminWaInfo,
+      catatan: customNote ? `📌 _Catatan:_ ${customNote}` : '',
+      link: portalUrl,
+    });
+  }
+
+  const adminWaBlock = adminWaInfo ? `\n${adminWaInfo}` : '';
 
   if (tone === 'formal') {
     return `*Pemberitahuan Resume Mingguan Daily Log Avicenna Way*
+Pekan Aktif: *${activeWeekLabel}*
 
 Yth. Bapak/Ibu *${teacher.name}*
 ${teacher.role} - ${teacher.unit}
 
-Berdasarkan hasil rekapitulasi sistem Daily Log Avicenna Way minggu ini:
+Berdasarkan hasil rekapitulasi sistem Daily Log Avicenna Way pekan ini:
 • Progres Pengisian: *${percentage}%* (${filledCount} dari 5 hari)
 • Hari yang belum terisi: *${missedDaysStr}*
 
 Mohon kesediaan Bapak/Ibu untuk melengkapi pengisian daily log sebelum penutupan sistem pada hari Jumat pukul 17.00 WIB melalui portal:
-🔗 https://avicenna.sch.id/daily-log
-${adminWaInfo}
+🔗 ${portalUrl}
+${adminWaBlock}
 ${customNote ? `\n_Catatan Tambahan:_ ${customNote}\n` : ''}
 Atas perhatian dan dedikasi Bapak/Ibu dalam menginternalisasi nilai-nilai Avicenna Way, kami ucapkan terima kasih.
 
 Salam hormat,
 *${coordinatorName}*
-Sekolah Avicenna Leadership`;
+${schoolName}`;
   }
 
   if (tone === 'encouraging') {
@@ -132,14 +236,14 @@ Sekolah Avicenna Leadership`;
 Halo Bapak/Ibu ${teacher.name} (${teacher.unit}),
 Refleksi dan pembiasaan nilai Avicenna Way Bapak/Ibu sangat berarti bagi perkembangan karakter peserta didik kita.
 
-Catatan pengisian minggu ini:
-📊 Progres Anda: *${percentage}%*
+Catatan pengisian pekan aktif (${activeWeekLabel}):
+📊 Progres Anda: *${percentage}%* (${filledCount}/5 hari)
 📝 Yuk lengkapi hari: *${missedDaysStr}*
 
 Sedikit lagi mencapai 100% dan meraih Penghargaan Bintang Avicenna Way Mingguan! 🌟
 Silakan isi di sini:
-🔗 https://avicenna.sch.id/daily-log
-${adminWaInfo}
+🔗 ${portalUrl}
+${adminWaBlock}
 ${customNote ? `\n💡 _Pesan:_ ${customNote}\n` : ''}
 Semoga senantiasa dilimpahkan kelancaran dalam bertugas.
 
@@ -147,21 +251,22 @@ Salam hangat,
 *${coordinatorName}*`;
   }
 
-  return `Halo Bapak/Ibu *${teacher.name}* (${teacher.unit}) 👋
-
-Semoga harinya menyenangkan! Mengingatkan kembali untuk kelengkapan *Daily Log Avicenna Way* minggu ini:
-
-Saat ini progres Bapak/Ibu berada di *${percentage}%* (${filledCount}/5 hari).
-👉 Belum terisi untuk hari: *${missedDaysStr}*
-
-Yuk sempatkan 2 menit untuk mengisi refleksi harian hari ini:
-🔗 https://avicenna.sch.id/daily-log
-${adminWaInfo}
-${customNote ? `\n📌 _Catatan:_ ${customNote}\n` : ''}
-Terima kasih banyak atas keteladanan Bapak/Ibu dalam menerapkan nilai-nilai luhur Avicenna Way! 🙏✨
-
-Salam,
-*${coordinatorName}*`;
+  return renderWhatsAppTemplate(DEFAULT_WA_REMINDER_TEMPLATE, {
+    nama: teacher.name,
+    unit: teacher.unit,
+    jabatan: teacher.role || 'Guru',
+    nip: teacher.nip || '-',
+    progres: String(percentage),
+    hari_terisi: String(filledCount),
+    hari_kosong: missedDaysStr,
+    pekan_aktif: activeWeekLabel,
+    tanggal: todayLabel,
+    koordinator: coordinatorName,
+    sekolah: schoolName,
+    admin_wa: adminWaInfo,
+    catatan: customNote ? `📌 _Catatan:_ ${customNote}` : '',
+    link: portalUrl,
+  });
 }
 
 /**
@@ -172,27 +277,36 @@ export function generateDailyUnfilledReminderMessage(
   dateISO: string,
   coordinatorName: string = 'Admin Avicenna Way',
   adminWhatsAppNumber?: string,
-  customNote?: string
+  customNote?: string,
+  settings?: ReminderScheduleSettings
 ): string {
   const dateLabel = formatIndonesianDateFull(dateISO);
-  const adminWaLine = adminWhatsAppNumber
-    ? `\n💬 Info / konfirmasi kendala ke Admin WA: wa.me/${normalizeWhatsAppNumber(adminWhatsAppNumber)}`
+  const { percentage, filledCount } = getCompletionStats(teacher);
+  const missedDays = getMissedDays(teacher);
+  const normalizedAdminWa = normalizeWhatsAppNumber(
+    adminWhatsAppNumber || settings?.adminWhatsAppNumber || settings?.coordinatorContact || ''
+  );
+  const adminWaLine = normalizedAdminWa
+    ? `💬 Info / konfirmasi kendala ke Admin WA: wa.me/${normalizedAdminWa}`
     : '';
+  const template = settings?.waDailyReminderTemplate?.trim() || DEFAULT_WA_DAILY_REMINDER_TEMPLATE;
 
-  return `Assalamu'alaikum / Salam hangat Bapak/Ibu *${teacher.name}* (${teacher.unit}) 🙏
-
-*Pengingat Harian Daily Log Avicenna Way & 7 Habits*
-📅 Hari/Tanggal: *${dateLabel}*
-
-Sistem mendeteksi Bapak/Ibu *belum mengisi Daily Log untuk hari ini (${dateLabel})*.
-Yuk sempatkan 2 menit untuk memilih tanggal hari ini pada kalender logbook dan mencatat refleksi karakter serta 7 Habits:
-🔗 https://avicenna.sch.id/daily-log
-${adminWaLine}
-${customNote ? `\n📌 _Info Admin:_ ${customNote}\n` : ''}
-Terima kasih atas keteladanan dan komitmen Bapak/Ibu setiap hari! ✨
-
-Salam,
-*${coordinatorName}*`;
+  return renderWhatsAppTemplate(template, {
+    nama: teacher.name,
+    unit: teacher.unit,
+    jabatan: teacher.role || 'Guru',
+    nip: teacher.nip || '-',
+    progres: String(percentage),
+    hari_terisi: String(filledCount),
+    hari_kosong: missedDays.length > 0 ? missedDays.join(', ') : '-',
+    pekan_aktif: getActiveWeekRangeLabel(),
+    tanggal: dateLabel,
+    koordinator: coordinatorName,
+    sekolah: settings?.schoolName || 'Sekolah Avicenna Leadership',
+    admin_wa: adminWaLine,
+    catatan: customNote ? `📌 _Info Admin:_ ${customNote}` : '',
+    link: 'https://avicenna.sch.id/daily-log',
+  });
 }
 
 /**
@@ -205,6 +319,7 @@ export function generateAdminDailySummaryMessage(
   customBroadcastInfo?: string
 ): string {
   const dateLabel = formatIndonesianDateFull(dateISO);
+  const activeWeekLabel = getActiveWeekRangeLabel();
   const filledToday = getTeachersFilledOnDate(teachers, dateISO);
   const unfilledToday = getTeachersUnfilledOnDate(teachers, dateISO);
   const completedWeekCount = teachers.filter((t) => getCompletionStats(t).is100Percent).length;
@@ -225,13 +340,14 @@ export function generateAdminDailySummaryMessage(
 *${settings.schoolName || 'Sekolah Avicenna Leadership'}*
 Kepada Yth: *${adminName}*
 📅 Tanggal: *${dateLabel}*
+🗓️ Pekan Aktif: *${activeWeekLabel}*
 ⏰ Jadwal Otomatis: ${settings.dailyReminderTime} WIB
 
 📊 *Ringkasan Pengisian Hari Ini:*
 • Total Guru/Staf Terdaftar: *${teachers.length}*
 • Sudah Mengisi Hari Ini: *${filledToday.length}*
 • Belum Mengisi Hari Ini: *${unfilledToday.length}*
-• Tuntas 100% Pekan Berjalan: *${completedWeekCount}*
+• Tuntas 100% Pekan Aktif: *${completedWeekCount}*
 ${customBroadcastInfo ? `\n📝 *Info Tambahan:*\n${customBroadcastInfo}\n` : ''}
 📋 *Daftar Belum Mengisi Hari Ini (${dateLabel}):*
 ${unfilledPreview}
@@ -240,29 +356,39 @@ Dikirim otomatis oleh Sistem Portal Daily Log Avicenna Way.`;
 }
 
 /**
- * Generates WhatsApp appreciation message for 100% completion
+ * Generates WhatsApp appreciation & certificate message for 100% completion
  */
 export function generateAppreciationMessage(
   teacher: TeacherStaff,
-  coordinatorName: string = 'Manajemen Sekolah Avicenna'
+  coordinatorName: string = 'Manajemen Sekolah Avicenna',
+  settings?: ReminderScheduleSettings
 ): string {
-  return `🎉 *SELAMAT! APRESIASI RESMI BINTANG AVICENNA WAY* 🌟
+  const certTitle = settings?.certificateTitle?.trim() || DEFAULT_CERTIFICATE_TITLE;
+  const certBody = settings?.certificateBodyText?.trim() || DEFAULT_CERTIFICATE_BODY;
+  const activeWeekLabel = getActiveWeekRangeLabel();
+  const template = settings?.waAppreciationTemplate?.trim() || DEFAULT_WA_APPRECIATION_TEMPLATE;
+  const normalizedAdminWa = normalizeWhatsAppNumber(
+    settings?.adminWhatsAppNumber || settings?.coordinatorContact || ''
+  );
 
-Yth. Bapak/Ibu *${teacher.name}*
-${teacher.role} - ${teacher.unit}
-
-Selamat! Bapak/Ibu telah mencapai *100% KELENGKAPAN DAILY LOG AVICENNA WAY* minggu ini secara konsisten dan berintegritas.
-
-Komitmen Bapak/Ibu dalam mencatat refleksi harian serta mengamalkan 7 Karakter Avicenna Way merupakan keteladanan luar biasa bagi seluruh keluarga besar Sekolah Avicenna.
-
-🏆 *Lencana & Sertifikat Apresiasi Digital* Bapak/Ibu telah terbit dan dapat dilihat di:
-🔗 https://avicenna.sch.id/apresiasi/bintang-avicenna?id=${teacher.id}
-
-Terima kasih atas dedikasi dan inspirasi yang selalu Bapak/Ibu berikan setiap hari! ✨
-
-Salam hormat & bangga,
-*${coordinatorName}*
-Sekolah Avicenna Leadership`;
+  return renderWhatsAppTemplate(template, {
+    nama: teacher.name,
+    unit: teacher.unit,
+    jabatan: teacher.role || 'Guru',
+    nip: teacher.nip || '-',
+    progres: '100',
+    hari_terisi: '5',
+    hari_kosong: '-',
+    pekan_aktif: activeWeekLabel,
+    tanggal: formatIndonesianDateFull(getTodayDateISO()),
+    koordinator: settings?.adminWhatsAppName || settings?.schoolCoordinatorName || coordinatorName,
+    sekolah: settings?.schoolName || 'Sekolah Avicenna Leadership',
+    admin_wa: normalizedAdminWa ? `📞 Admin WA: wa.me/${normalizedAdminWa}` : '',
+    catatan: '',
+    judul_sertifikat: certTitle,
+    kalimat_sertifikat: certBody,
+    link: `https://avicenna.sch.id/apresiasi/bintang-avicenna?id=${teacher.id}`,
+  });
 }
 
 /**
