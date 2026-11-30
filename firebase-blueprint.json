@@ -44,6 +44,8 @@
         "waAppreciationTemplate": { "type": "string", "maxLength": 2000 },
         "certificateTitle": { "type": "string", "maxLength": 200 },
         "certificateBodyText": { "type": "string", "maxLength": 1000 },
+        "autoLockFilledLog": { "type": "boolean" },
+        "autoCloseAtCutoff": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["autoReminderDaily", "dailyReminderTime", "autoWeeklyResume", "weeklyResumeDay", "weeklyResumeTime"]

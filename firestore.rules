@@ -78,7 +78,8 @@ service cloud.firestore {
                'adminWhatsAppNumber', 'adminWhatsAppName', 'autoSendAdminSummary',
                'whatsappGatewayUrl', 'lastAutoReminderDate',
                'waReminderTemplate', 'waDailyReminderTemplate', 'waAppreciationTemplate',
-               'certificateTitle', 'certificateBodyText', 'updatedAt'
+               'certificateTitle', 'certificateBodyText', 'autoLockFilledLog',
+               'autoCloseAtCutoff', 'updatedAt'
              ]) &&
              data.autoReminderDaily is bool &&
              data.dailyReminderTime is string && data.dailyReminderTime.size() <= 20 &&
@@ -97,7 +98,9 @@ service cloud.firestore {
              (!('waDailyReminderTemplate' in data) || (data.waDailyReminderTemplate is string && data.waDailyReminderTemplate.size() <= 2000)) &&
              (!('waAppreciationTemplate' in data) || (data.waAppreciationTemplate is string && data.waAppreciationTemplate.size() <= 2000)) &&
              (!('certificateTitle' in data) || (data.certificateTitle is string && data.certificateTitle.size() <= 200)) &&
-             (!('certificateBodyText' in data) || (data.certificateBodyText is string && data.certificateBodyText.size() <= 1000));
+             (!('certificateBodyText' in data) || (data.certificateBodyText is string && data.certificateBodyText.size() <= 1000)) &&
+             (!('autoLockFilledLog' in data) || data.autoLockFilledLog is bool) &&
+             (!('autoCloseAtCutoff' in data) || data.autoCloseAtCutoff is bool);
     }
 
     function isValidSheetsConfig(data) {

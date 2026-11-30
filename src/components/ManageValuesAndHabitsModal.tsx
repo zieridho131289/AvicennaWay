@@ -129,40 +129,40 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80">
           <div>
-            <h2 className="text-base font-bold text-slate-900 leading-tight">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
               Kelola Nilai Utama &amp; Nilai 7 Habits
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Input manual untuk menambahkan atau mengurangi parameter pengisian logbook
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center gap-2 px-6 pt-3 border-b border-slate-200 bg-white">
+        <div className="flex items-center gap-2 px-6 pt-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <button
             onClick={() => {
               setActiveTab('values');
               setIsAddingValue(false);
               setEditingValueId(null);
             }}
-            className={`pb-3 px-3 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
+            className={`pb-3 px-3 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               activeTab === 'values'
-                ? 'border-emerald-600 text-emerald-800'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-emerald-600 dark:border-emerald-400 text-emerald-800 dark:text-emerald-300'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            <Award className="w-4 h-4 text-emerald-600" />
+            <Award className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>1. Nilai Utama Avicenna Way ({avicennaValues.length})</span>
           </button>
           <button
@@ -171,13 +171,13 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
               setIsAddingHabit(false);
               setEditingHabitId(null);
             }}
-            className={`pb-3 px-3 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
+            className={`pb-3 px-3 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               activeTab === 'habits'
-                ? 'border-emerald-600 text-emerald-800'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-emerald-600 dark:border-emerald-400 text-emerald-800 dark:text-emerald-300'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            <BookOpen className="w-4 h-4 text-amber-600" />
+            <BookOpen className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             <span>2. Nilai 7 Habits ({habits.length})</span>
           </button>
         </div>
@@ -187,8 +187,8 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
           {/* TAB 1: AVICENNA VALUES */}
           {activeTab === 'values' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-600">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-slate-600 dark:text-slate-300">
                   Daftar nilai utama yang dipilih guru saat mengisi Daily Log Avicenna Way:
                 </span>
                 <button
@@ -199,7 +199,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                     setValName('');
                     setValDesc('');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{isAddingValue ? 'Tutup Form' : 'Tambah Nilai Utama'}</span>
@@ -210,14 +210,14 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
               {isAddingValue && (
                 <form
                   onSubmit={handleSaveNewValue}
-                  className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-3"
+                  className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-4 space-y-3"
                 >
-                  <h4 className="text-xs font-bold text-emerald-950">
+                  <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
                     {editingValueId ? 'Edit Nilai Utama' : 'Tambah Nilai Utama Avicenna Baru'}:
                   </h4>
                   <div className="space-y-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Nama Nilai Utama:
                       </label>
                       <input
@@ -226,11 +226,11 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                         value={valName}
                         onChange={(e) => setValName(e.target.value)}
                         placeholder="Contoh: Digital Literacy &amp; Wisdom"
-                        className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+                        className="w-full text-xs px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Deskripsi / Indikator Perilaku:
                       </label>
                       <input
@@ -239,17 +239,17 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                         value={valDesc}
                         onChange={(e) => setValDesc(e.target.value)}
                         placeholder="Contoh: Pemanfaatan teknologi edukasi secara bijak dan beretika."
-                        className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+                        className="w-full text-xs px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Warna Tema Tag:
                       </label>
                       <select
                         value={valColor}
                         onChange={(e) => setValColor(e.target.value)}
-                        className="text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+                        className="text-xs px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       >
                         <option value="emerald">Emerald (Hijau)</option>
                         <option value="blue">Blue (Biru)</option>
@@ -264,7 +264,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                     <button
                       type="button"
                       onClick={() => setIsAddingValue(false)}
-                      className="px-3 py-1.5 text-xs text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                      className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
                     >
                       Batal
                     </button>
@@ -283,16 +283,16 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                 {avicennaValues.map((val) => (
                   <div
                     key={val.id}
-                    className="p-3 bg-white border border-slate-200 rounded-xl hover:border-slate-300 transition-colors flex items-center justify-between gap-3 shadow-xs"
+                    className="p-3 bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl hover:border-slate-300 dark:hover:border-slate-600 transition-colors flex items-center justify-between gap-3 shadow-xs"
                   >
                     <div className="space-y-0.5">
-                      <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <span>{val.name}</span>
-                        <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">
+                        <span className="text-[10px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-1.5 py-0.2 rounded">
                           {val.color}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-snug">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                         {val.description}
                       </p>
                     </div>
@@ -301,7 +301,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                       <button
                         type="button"
                         onClick={() => handleStartEditValue(val)}
-                        className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                        className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
                         title="Edit nilai"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
@@ -309,7 +309,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                       <button
                         type="button"
                         onClick={() => handleDeleteValue(val.id, val.name)}
-                        className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                        className="p-1.5 text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
                         title="Kurangi / Hapus nilai"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -327,7 +327,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                       onUpdateValues(DEFAULT_AVICENNA_VALUES);
                     }
                   }}
-                  className="text-[11px] text-slate-500 hover:text-slate-800 flex items-center gap-1"
+                  className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Reset ke Standar Avicenna</span>
@@ -339,8 +339,8 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
           {/* TAB 2: 7 HABITS */}
           {activeTab === 'habits' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-600">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-slate-600 dark:text-slate-300">
                   Daftar nilai 7 Habits (The 7 Habits) untuk pilihan logbook:
                 </span>
                 <button
@@ -351,7 +351,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                     setHabitName('');
                     setHabitDesc('');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{isAddingHabit ? 'Tutup Form' : 'Tambah Habit Baru'}</span>
@@ -362,14 +362,14 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
               {isAddingHabit && (
                 <form
                   onSubmit={handleSaveNewHabit}
-                  className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3"
+                  className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl p-4 space-y-3"
                 >
-                  <h4 className="text-xs font-bold text-amber-950">
+                  <h4 className="text-xs font-bold text-amber-950 dark:text-amber-200">
                     {editingHabitId ? 'Edit Nilai Habit' : 'Tambah Nilai Habit Baru'}:
                   </h4>
                   <div className="space-y-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Nama Habit:
                       </label>
                       <input
@@ -378,11 +378,11 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                         value={habitName}
                         onChange={(e) => setHabitName(e.target.value)}
                         placeholder="Contoh: Habit 8: Find Your Voice (Temukan Suaramu)"
-                        className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+                        className="w-full text-xs px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Deskripsi / Penjelasan:
                       </label>
                       <input
@@ -391,7 +391,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                         value={habitDesc}
                         onChange={(e) => setHabitDesc(e.target.value)}
                         placeholder="Contoh: Menginspirasi orang lain untuk menemukan potensi dan suaranya."
-                        className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+                        className="w-full text-xs px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       />
                     </div>
                   </div>
@@ -399,7 +399,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                     <button
                       type="button"
                       onClick={() => setIsAddingHabit(false)}
-                      className="px-3 py-1.5 text-xs text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                      className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
                     >
                       Batal
                     </button>
@@ -418,17 +418,17 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                 {habits.map((habit, idx) => (
                   <div
                     key={habit.id}
-                    className="p-3 bg-white border border-slate-200 rounded-xl hover:border-slate-300 transition-colors flex items-center justify-between gap-3 shadow-xs"
+                    className="p-3 bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl hover:border-slate-300 dark:hover:border-slate-600 transition-colors flex items-center justify-between gap-3 shadow-xs"
                   >
                     <div className="flex items-start gap-2.5">
-                      <div className="w-6 h-6 rounded-md bg-amber-100 text-amber-900 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      <div className="w-6 h-6 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </div>
                       <div className="space-y-0.5">
-                        <div className="text-xs font-bold text-slate-900">
+                        <div className="text-xs font-bold text-slate-900 dark:text-white">
                           {habit.name}
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-snug">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                           {habit.description}
                         </p>
                       </div>
@@ -438,7 +438,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                       <button
                         type="button"
                         onClick={() => handleStartEditHabit(habit)}
-                        className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                        className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
                         title="Edit habit"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
@@ -446,7 +446,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                       <button
                         type="button"
                         onClick={() => handleDeleteHabit(habit.id, habit.name)}
-                        className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                        className="p-1.5 text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
                         title="Kurangi / Hapus habit"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -464,7 +464,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
                       onUpdateHabits(DEFAULT_7_HABITS);
                     }
                   }}
-                  className="text-[11px] text-slate-500 hover:text-slate-800 flex items-center gap-1"
+                  className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Reset ke 7 Habits Standar</span>
@@ -475,7 +475,7 @@ export const ManageValuesAndHabitsModal: React.FC<ManageValuesAndHabitsModalProp
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end">
+        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-end">
           <button
             type="button"
             onClick={onClose}

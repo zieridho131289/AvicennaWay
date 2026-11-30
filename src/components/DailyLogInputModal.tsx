@@ -1,27 +1,38 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
   BookOpen,
   Calendar as CalendarIcon,
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Lock,
   Sparkles,
+  Unlock,
   X,
 } from 'lucide-react';
-import { AvicennaValueItem, DayOfWeek, HabitItem, TeacherStaff } from '../types';
+import {
+  AvicennaValueItem,
+  DayOfWeek,
+  HabitItem,
+  ReminderScheduleSettings,
+  TeacherStaff,
+} from '../types';
 import {
   formatIndonesianDateFull,
+  formatLogTimestampParts,
   getActiveWeekRangeLabel,
   getActiveWorkWeekDates,
   getCalendarMonthGrid,
   getIndonesianMonthLabel,
+  getSubmissionLockStatus,
   getTeacherActiveWeekDays,
   getTeacherAllLogs,
   getTeacherMonthlyRecap,
   getTodayDateISO,
   shiftMonthKey,
-  toDayOfWeekOrNull,
 } from '../utils/calendarStats';
 import { getCompletionStats } from '../utils/whatsapp';
 
@@ -40,6 +51,8 @@ interface DailyLogInputModalProps {
   ) => void;
   initialTeacherId?: string;
   initialDate?: string;
+  isAdmin?: boolean;
+  settings?: ReminderScheduleSettings;
 }
 
 const WEEKDAY_HEADERS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -53,6 +66,8 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   onSubmitLog,
   initialTeacherId,
   initialDate,
+  isAdmin = false,
+  settings,
 }) => {
   const defaultTeacherId = initialTeacherId || teachers[0]?.id || '';
 
@@ -86,6 +101,7 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   const [reflection, setReflection] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(false);
 
   const selectedTeacher = teachers.find((t) => t.id === selectedTeacherId);
   const currentStats = selectedTeacher ? getCompletionStats(selectedTeacher) : null;
@@ -116,7 +132,27 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   const existingDateEntry = allTeacherLogs[selectedDate];
   const isDateAlreadyFilled = Boolean(existingDateEntry?.isFilled);
   const todayISO = getTodayDateISO();
-  const activeDayOfWeek = toDayOfWeekOrNull(selectedDate);
+
+  const lockStatus = useMemo(
+    () =>
+      getSubmissionLockStatus(
+        selectedDate,
+        isDateAlreadyFilled,
+        settings,
+        isAdmin && adminUnlocked
+      ),
+    [selectedDate, isDateAlreadyFilled, settings, isAdmin, adminUnlocked]
+  );
+
+  const existingTimestamp = useMemo(
+    () => formatLogTimestampParts(existingDateEntry?.filledAt, selectedDate),
+    [existingDateEntry?.filledAt, selectedDate]
+  );
+
+  // Reset admin unlock when switching teacher or date
+  useEffect(() => {
+    setAdminUnlocked(false);
+  }, [selectedTeacherId, selectedDate]);
 
   // Sync existing entry values when teacher or selected date changes
   useEffect(() => {
@@ -148,6 +184,7 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (lockStatus.isLocked) return;
     if (!selectedTeacherId || !selectedDate || !reflection.trim()) return;
 
     onSubmitLog(
@@ -166,27 +203,27 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-800">
+            <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/70 flex items-center justify-center text-emerald-800 dark:text-emerald-400">
               <BookOpen className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 leading-tight">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
                 Form Input Daily Log Avicenna Way &amp; 7 Habits
               </h2>
-              <p className="text-xs text-slate-500">
-                Pilih tanggal pada kalender atau hari kerja untuk mencatat refleksi karakter harian
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Pilih tanggal pada kalender atau hari kerja · Pengisian terkunci otomatis setelah data tercatat
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -196,13 +233,13 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1 space-y-4">
           {/* Select Teacher */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Pilih Guru / Staf:
             </label>
             <select
               value={selectedTeacherId}
               onChange={(e) => setSelectedTeacherId(e.target.value)}
-              className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+              className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
             >
               {teachers.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -214,24 +251,24 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
 
           {/* Current Progress Alert */}
           {selectedTeacher && currentStats && monthlyRecap && (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="text-slate-600">
+                <span className="text-slate-600 dark:text-slate-300">
                   Pekan aktif ({activeWeekLabel}):{' '}
-                  <strong className="text-emerald-700 font-mono">
+                  <strong className="text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
                     {currentStats.percentage}% ({currentStats.filledCount}/5)
                   </strong>
                 </span>
-                <span className="text-slate-300">|</span>
-                <span className="text-slate-600">
+                <span className="text-slate-300 dark:text-slate-600">|</span>
+                <span className="text-slate-600 dark:text-slate-300">
                   Bulan {monthlyRecap.monthLabel}:{' '}
-                  <strong className="text-teal-700 font-mono">
+                  <strong className="text-teal-700 dark:text-teal-400 font-mono tabular-nums">
                     {monthlyRecap.percentage}% ({monthlyRecap.filledCount}/{monthlyRecap.totalWorkingDays} hari kerja)
                   </strong>
                 </span>
               </div>
               {currentStats.is100Percent && (
-                <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
+                <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
                   <Award className="w-3.5 h-3.5" /> Pekan Ini 100%
                 </span>
               )}
@@ -239,14 +276,14 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
           )}
 
           {/* Calendar Picker Section */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <CalendarIcon className="w-3.5 h-3.5 text-emerald-700" />
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <CalendarIcon className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                   <span>Kalender Pilih Tanggal / Hari Pengisian</span>
                 </label>
-                <p className="text-[11px] text-emerald-800 font-semibold mt-0.5">
+                <p className="text-[11px] text-emerald-800 dark:text-emerald-400 font-semibold mt-0.5">
                   Terpilih: {formatIndonesianDateFull(selectedDate)}
                 </p>
               </div>
@@ -255,7 +292,7 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handlePickDate(todayISO)}
-                  className="px-2.5 py-1.5 text-[11px] font-semibold bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg transition-colors"
+                  className="px-2.5 py-1.5 text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg transition-colors"
                 >
                   Hari Ini
                 </button>
@@ -265,29 +302,29 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                   onChange={(e) => {
                     if (e.target.value) handlePickDate(e.target.value);
                   }}
-                  className="text-xs px-2.5 py-1 border border-slate-300 rounded-lg bg-white text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="text-xs px-2.5 py-1 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
             </div>
 
             {/* Interactive Monthly Calendar Grid */}
-            <div className="bg-white rounded-xl border border-slate-200 p-3">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
               <div className="flex items-center justify-between mb-2.5">
                 <button
                   type="button"
                   onClick={() => setCalendarMonthKey(shiftMonthKey(calendarMonthKey, -1))}
-                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
                   title="Bulan Sebelumnya"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <div className="text-xs font-bold text-slate-900">
+                <div className="text-xs font-bold text-slate-900 dark:text-white">
                   {getIndonesianMonthLabel(calendarMonthKey)}
                 </div>
                 <button
                   type="button"
                   onClick={() => setCalendarMonthKey(shiftMonthKey(calendarMonthKey, 1))}
-                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
                   title="Bulan Berikutnya"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -300,7 +337,9 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                   <div
                     key={wh}
                     className={`text-center text-[10px] font-bold py-1 ${
-                      idx >= 5 ? 'text-slate-400' : 'text-slate-600'
+                      idx >= 5
+                        ? 'text-slate-400 dark:text-slate-500'
+                        : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {wh}
@@ -325,23 +364,23 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                       }`}
                       className={`relative h-9 rounded-lg text-xs font-medium transition-all flex flex-col items-center justify-center border ${
                         isSelected
-                          ? 'bg-emerald-700 text-white border-emerald-700 font-bold shadow-xs ring-2 ring-emerald-200'
+                          ? 'bg-emerald-700 text-white border-emerald-700 font-bold shadow-xs ring-2 ring-emerald-200 dark:ring-emerald-800'
                           : isFilled
                           ? cell.inCurrentMonth
-                            ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-                            : 'bg-emerald-50/40 text-emerald-700/70 border-emerald-200/60'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/70'
+                            : 'bg-emerald-50/40 dark:bg-emerald-950/30 text-emerald-700/70 dark:text-emerald-400/70 border-emerald-200/60 dark:border-emerald-800/50'
                           : !cell.inCurrentMonth
-                          ? 'bg-slate-50/50 text-slate-300 border-transparent hover:bg-slate-100'
+                          ? 'bg-slate-50/50 dark:bg-slate-900/40 text-slate-300 dark:text-slate-700 border-transparent hover:bg-slate-100 dark:hover:bg-slate-800'
                           : cell.isWeekend
-                          ? 'bg-slate-50 text-slate-400 border-slate-100 hover:bg-slate-100'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                          ? 'bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 border-slate-100 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                       } ${isToday && !isSelected ? 'ring-1 ring-amber-400' : ''}`}
                     >
                       <span className="leading-none tabular-nums">{cell.dayNumber}</span>
                       {isFilled && (
                         <span
                           className={`mt-0.5 text-[9px] leading-none font-bold ${
-                            isSelected ? 'text-emerald-100' : 'text-emerald-600'
+                            isSelected ? 'text-emerald-100' : 'text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
                           ✓
@@ -353,14 +392,14 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
               </div>
 
               {/* Legend */}
-              <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-100 text-[10px] text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-500 dark:text-slate-400">
                 <div className="flex items-center gap-3">
                   <span className="flex items-center gap-1">
                     <span className="w-2.5 h-2.5 rounded-xs bg-emerald-700 inline-block" />
                     Tanggal Dipilih
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-100 border border-emerald-400 inline-block" />
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-100 dark:bg-emerald-950 border border-emerald-400 inline-block" />
                     Sudah Terisi (✓)
                   </span>
                   <span className="flex items-center gap-1">
@@ -368,21 +407,20 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                     Hari Ini
                   </span>
                 </div>
-                <span className="text-slate-400">Klik tanggal mana saja untuk isi / edit</span>
+                <span className="text-slate-400 dark:text-slate-500">Klik tanggal mana saja untuk cek / isi</span>
               </div>
             </div>
 
             {/* Quick Week Shortcuts (Senin - Jumat) */}
             <div>
-              <span className="block text-[11px] font-semibold text-slate-600 mb-1.5">
+              <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                 Pintasan Cepat Pekan Aktif ({activeWeekLabel}):
               </span>
               <div className="grid grid-cols-5 gap-1.5">
                 {activeWeekSlots.map((slotMeta) => {
                   const slot = activeWeekDaysMap?.[slotMeta.day];
                   const slotDate = slotMeta.date;
-                  const isActiveSlot =
-                    selectedDate === slotDate || activeDayOfWeek === slotMeta.day;
+                  const isActiveSlot = selectedDate === slotDate;
                   const filled = Boolean(slot?.isFilled);
 
                   return (
@@ -394,8 +432,8 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                         isActiveSlot
                           ? 'bg-emerald-700 text-white border-emerald-700 font-bold shadow-2xs'
                           : filled
-                          ? 'bg-emerald-50/70 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
                       <span>{slotMeta.day}</span>
@@ -411,23 +449,89 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
               </div>
             </div>
 
-            {isDateAlreadyFilled && (
-              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                Catatan: Tanggal <strong>{formatIndonesianDateFull(selectedDate)}</strong> sudah terisi
-                sebelumnya. Menyimpan form ini akan memperbarui catatan pada tanggal tersebut.
-              </p>
+            {/* Auto-Lock / Filled Status Banner */}
+            {(lockStatus.isLocked || isDateAlreadyFilled || lockStatus.lockReasonType === 'admin_unlocked') && (
+              <div
+                className={`rounded-xl border p-3 text-xs space-y-2 ${
+                  lockStatus.isLocked
+                    ? lockStatus.lockReasonType === 'filled'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-950 dark:text-emerald-100'
+                      : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-100'
+                    : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    {lockStatus.isLocked ? (
+                      <Lock className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                    ) : lockStatus.lockReasonType === 'admin_unlocked' ? (
+                      <Unlock className="w-4 h-4 mt-0.5 shrink-0 text-amber-700 dark:text-amber-400" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700 dark:text-amber-400" />
+                    )}
+                    <div>
+                      <div className="font-bold">{lockStatus.title}</div>
+                      <p className="text-[11px] opacity-90 mt-0.5">{lockStatus.description}</p>
+                    </div>
+                  </div>
+
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setAdminUnlocked((u) => !u)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border shrink-0 transition-colors ${
+                        lockStatus.isLocked
+                          ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                          : 'bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/60'
+                      }`}
+                    >
+                      {lockStatus.isLocked ? (
+                        <>
+                          <Unlock className="w-3.5 h-3.5" />
+                          <span>Buka Kunci / Edit (Admin)</span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Kunci Kembali</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                {isDateAlreadyFilled && (
+                  <div className="pt-2 border-t border-current/15 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums font-semibold">
+                      <Clock className="w-3 h-3" />
+                      <span>Tercatat: {existingTimestamp.fullLabel}</span>
+                    </span>
+                    {existingDateEntry?.characterValue && (
+                      <span>
+                        Avicenna Way: <strong>{existingDateEntry.characterValue}</strong>
+                      </span>
+                    )}
+                    {existingDateEntry?.habitValue && (
+                      <span>
+                        7 Habits: <strong>{existingDateEntry.habitValue}</strong>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
           {/* Core Value Selection (Nilai Utama Avicenna Way) */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Nilai Utama Avicenna Way:
             </label>
             <select
               value={selectedCoreValue}
               onChange={(e) => setSelectedCoreValue(e.target.value)}
-              className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+              disabled={lockStatus.isLocked || isSuccess}
+              className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {avicennaValues.map((val) => (
                 <option key={val.id} value={val.name}>
@@ -439,14 +543,17 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
 
           {/* 7 Habits Selection (Nilai 7 Habits) */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
               <span>Nilai 7 Habits (Covey Framework):</span>
-              <span className="text-[10px] text-amber-700 font-normal">7 Habits Logbook</span>
+              <span className="text-[10px] text-amber-700 dark:text-amber-400 font-normal">
+                7 Habits Logbook
+              </span>
             </label>
             <select
               value={selectedHabit}
               onChange={(e) => setSelectedHabit(e.target.value)}
-              className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+              disabled={lockStatus.isLocked || isSuccess}
+              className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {habits.map((habit) => (
                 <option key={habit.id} value={habit.name}>
@@ -458,7 +565,7 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
 
           {/* Reflection */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Catatan Refleksi &amp; Aksi Nyata ({formatIndonesianDateFull(selectedDate)}):{' '}
               <span className="text-red-500">*</span>
             </label>
@@ -467,22 +574,24 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
               rows={3}
               value={reflection}
               onChange={(e) => setReflection(e.target.value)}
+              disabled={lockStatus.isLocked || isSuccess}
               placeholder="Contoh: Mengintegrasikan nilai kepemimpinan dan Habit 1 (Be Proactive) dalam memandu diskusi sains, memotivasi siswa untuk berani memimpin percobaan..."
-              className="w-full text-xs p-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+              className="w-full text-xs p-3 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 disabled:opacity-60 disabled:cursor-not-allowed"
             />
           </div>
 
           {/* Optional Notes */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Catatan Tambahan / Link Dokumentasi (Opsional):
             </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              disabled={lockStatus.isLocked || isSuccess}
               placeholder="Contoh: Dokumentasi kegiatan tersimpan di Google Drive"
-              className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 disabled:opacity-60 disabled:cursor-not-allowed"
             />
           </div>
 
@@ -490,13 +599,22 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
           <div className="pt-1">
             <button
               type="submit"
-              disabled={isSuccess || !reflection.trim()}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-all active:scale-[0.99]"
+              disabled={lockStatus.isLocked || isSuccess || !reflection.trim()}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold shadow-md transition-all active:scale-[0.99]"
             >
               {isSuccess ? (
                 <>
                   <Check className="w-4 h-4" />
                   <span>Berhasil Tersimpan &amp; Tersinkronisasi!</span>
+                </>
+              ) : lockStatus.isLocked ? (
+                <>
+                  <Lock className="w-4 h-4" />
+                  <span>
+                    {lockStatus.lockReasonType === 'filled'
+                      ? 'Pengisian Dimatikan Otomatis (Sudah Terisi)'
+                      : 'Pengisian Ditutup Otomatis (Melewati Batas Waktu)'}
+                  </span>
                 </>
               ) : (
                 <>

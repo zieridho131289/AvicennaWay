@@ -224,38 +224,38 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-3xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-700">
+            <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center text-amber-700 dark:text-amber-300">
               <Award className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 leading-tight">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
                 Penghargaan Apresiasi 100% Avicenna Way
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {teacher.name} · {teacher.unit}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab switchers */}
-        <div className="flex items-center gap-2 px-6 pt-4 border-b border-slate-100 bg-white">
+        <div className="flex items-center gap-2 px-6 pt-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <button
             onClick={() => setActiveTab('video')}
             className={`pb-3 px-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
               activeTab === 'video'
-                ? 'border-emerald-600 text-emerald-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-emerald-600 dark:border-emerald-400 text-emerald-700 dark:text-emerald-300'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             1. Video Ucapan &amp; Animasi Apresiasi
@@ -264,8 +264,8 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
             onClick={() => setActiveTab('certificate')}
             className={`pb-3 px-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
               activeTab === 'certificate'
-                ? 'border-emerald-600 text-emerald-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-emerald-600 dark:border-emerald-400 text-emerald-700 dark:text-emerald-300'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             2. Sertifikat / Gambar Digital
@@ -274,8 +274,8 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
             onClick={() => setActiveTab('whatsapp')}
             className={`pb-3 px-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
               activeTab === 'whatsapp'
-                ? 'border-emerald-600 text-emerald-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-emerald-600 dark:border-emerald-400 text-emerald-700 dark:text-emerald-300'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             3. Kirim ke WhatsApp Guru
@@ -347,16 +347,16 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
                 </div>
               </div>
 
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-center justify-between text-xs text-emerald-900">
+              <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-4 flex items-center justify-between text-xs text-emerald-900 dark:text-emerald-200 gap-2">
                 <div className="flex items-center gap-2">
-                  <Award className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <Award className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                   <span>
                     Rekor pengisian: <strong>5 dari 5 hari</strong> tuntas terisi dengan catatan refleksi berbobot.
                   </span>
                 </div>
                 <button
                   onClick={() => setActiveTab('certificate')}
-                  className="font-semibold text-emerald-700 hover:underline shrink-0"
+                  className="font-semibold text-emerald-700 dark:text-emerald-300 hover:underline shrink-0"
                 >
                   Buka Sertifikat &rarr;
                 </button>
@@ -456,7 +456,7 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
 
                 <button
                   onClick={() => setActiveTab('whatsapp')}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition-colors"
                 >
                   <Share2 className="w-4 h-4" />
                   <span>Bagikan ke WhatsApp</span>
@@ -468,31 +468,31 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
           {/* TAB 3: WHATSAPP APPRECIATION DISPATCH */}
           {activeTab === 'whatsapp' && (
             <div className="space-y-4">
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+              <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
                 <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="text-slate-500">Nomor WhatsApp Penerima:</span>
-                  <span className="font-mono font-bold text-emerald-700">
+                  <span className="text-slate-500 dark:text-slate-400">Nomor WhatsApp Penerima:</span>
+                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
                     {formatDisplayPhoneNumber(teacher.phoneNumber)}
                   </span>
                 </div>
-                <div className="text-xs text-slate-600">
+                <div className="text-xs text-slate-600 dark:text-slate-300">
                   Pesan apresiasi resmi di bawah ini akan dibuka otomatis di aplikasi WhatsApp Bapak/Ibu <strong>{teacher.name}</strong>.
                 </div>
               </div>
 
               {/* Message Preview */}
               <div>
-                <div className="flex items-center justify-between text-xs font-medium text-slate-700 mb-1">
+                <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   <span>Pratinjau Pesan WhatsApp</span>
                   <button
                     onClick={handleCopyMessage}
-                    className="text-emerald-700 hover:underline flex items-center gap-1 text-[11px]"
+                    className="text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 text-[11px]"
                   >
                     {isCopied ? <Check className="w-3.5 h-3.5" /> : null}
                     {isCopied ? 'Tersalin!' : 'Salin Teks'}
                   </button>
                 </div>
-                <div className="bg-white border border-slate-300 rounded-lg p-3 text-xs text-slate-800 font-mono whitespace-pre-wrap leading-relaxed shadow-sm">
+                <div className="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-xs text-slate-800 dark:text-slate-200 font-mono whitespace-pre-wrap leading-relaxed shadow-sm">
                   {waMessage}
                 </div>
               </div>
@@ -506,7 +506,7 @@ export const AppreciationModal: React.FC<AppreciationModalProps> = ({
                   <MessageCircle className="w-5 h-5" />
                   <span>Kirim Apresiasi Resmi via WhatsApp</span>
                 </button>
-                <p className="text-[11px] text-center text-slate-400 mt-2">
+                <p className="text-[11px] text-center text-slate-400 dark:text-slate-500 mt-2">
                   Membuka WhatsApp Web / Aplikasi WhatsApp langsung ke nomor {formatDisplayPhoneNumber(teacher.phoneNumber)}
                 </p>
               </div>

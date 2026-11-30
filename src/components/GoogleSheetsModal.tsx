@@ -400,25 +400,25 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-3xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-800">
+            <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-800 dark:text-emerald-300">
               <FileSpreadsheet className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 leading-tight">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
                 Master Database Google Spreadsheet &amp; Cloud Sync
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Penyimpanan terpusat antar-browser: Data Guru, Isian Logbook, Identitas Sekolah, Nilai &amp; Habits
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -426,43 +426,43 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
         {/* Content */}
         <div className="p-6 overflow-y-auto flex-1 space-y-5">
-          {/* 5-Tab Master Schema Card */}
-          <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-2.5">
+          {/* 6-Tab Master Schema Card */}
+          <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="font-bold text-xs text-emerald-950 flex items-center gap-2">
-                <Database className="w-4 h-4 text-emerald-700" />
+              <div className="font-bold text-xs text-emerald-950 dark:text-emerald-200 flex items-center gap-2">
+                <Database className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                 <span>Struktur Master Google Spreadsheet (6 Tab Terintegrasi + Cloud Firestore)</span>
               </div>
-              <span className="text-[10px] font-bold font-mono text-emerald-900 bg-emerald-200/80 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-bold font-mono text-emerald-900 dark:text-emerald-200 bg-emerald-200/80 dark:bg-emerald-900/70 px-2 py-0.5 rounded">
                 Multi-Browser Real-Time
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
-              <div className="bg-white border border-emerald-200/80 rounded-lg p-2">
-                <div className="font-bold text-emerald-900 truncate">1. Master_User_Guru</div>
-                <div className="text-slate-500 font-mono">{teachers.length} guru/staf</div>
+              <div className="bg-white dark:bg-slate-800 border border-emerald-200/80 dark:border-emerald-800/60 rounded-lg p-2">
+                <div className="font-bold text-emerald-900 dark:text-emerald-300 truncate">1. Master_User_Guru</div>
+                <div className="text-slate-500 dark:text-slate-400 font-mono">{teachers.length} guru/staf</div>
               </div>
-              <div className="bg-white border border-emerald-200/80 rounded-lg p-2">
-                <div className="font-bold text-emerald-900 truncate">2. Isian_Logbook</div>
-                <div className="text-slate-500 font-mono">Log &amp; 7 Habits</div>
+              <div className="bg-white dark:bg-slate-800 border border-emerald-200/80 dark:border-emerald-800/60 rounded-lg p-2">
+                <div className="font-bold text-emerald-900 dark:text-emerald-300 truncate">2. Isian_Logbook</div>
+                <div className="text-slate-500 dark:text-slate-400 font-mono">Log &amp; 7 Habits</div>
               </div>
-              <div className="bg-white border border-emerald-200/80 rounded-lg p-2">
-                <div className="font-bold text-emerald-900 truncate">3. Identitas_Sekolah</div>
-                <div className="text-slate-500 font-mono">Profil &amp; Foto</div>
+              <div className="bg-white dark:bg-slate-800 border border-emerald-200/80 dark:border-emerald-800/60 rounded-lg p-2">
+                <div className="font-bold text-emerald-900 dark:text-emerald-300 truncate">3. Identitas_Sekolah</div>
+                <div className="text-slate-500 dark:text-slate-400 font-mono">Profil &amp; Foto</div>
               </div>
-              <div className="bg-white border border-emerald-200/80 rounded-lg p-2">
-                <div className="font-bold text-emerald-900 truncate">4. Master_Nilai_Habits</div>
-                <div className="text-slate-500 font-mono">
+              <div className="bg-white dark:bg-slate-800 border border-emerald-200/80 dark:border-emerald-800/60 rounded-lg p-2">
+                <div className="font-bold text-emerald-900 dark:text-emerald-300 truncate">4. Master_Nilai_Habits</div>
+                <div className="text-slate-500 dark:text-slate-400 font-mono">
                   {avicennaValues.length}+{habits.length} item
                 </div>
               </div>
-              <div className="bg-white border border-emerald-200/80 rounded-lg p-2">
-                <div className="font-bold text-emerald-900 truncate">5. Pengaturan_Sistem</div>
-                <div className="text-slate-500 font-mono">Jadwal WA</div>
+              <div className="bg-white dark:bg-slate-800 border border-emerald-200/80 dark:border-emerald-800/60 rounded-lg p-2">
+                <div className="font-bold text-emerald-900 dark:text-emerald-300 truncate">5. Pengaturan_Sistem</div>
+                <div className="text-slate-500 dark:text-slate-400 font-mono">Jadwal WA</div>
               </div>
-              <div className="bg-white border border-emerald-200/80 rounded-lg p-2">
-                <div className="font-bold text-emerald-900 truncate">6. Master_Admin</div>
-                <div className="text-slate-500 font-mono">{registeredAdmins.length} email</div>
+              <div className="bg-white dark:bg-slate-800 border border-emerald-200/80 dark:border-emerald-800/60 rounded-lg p-2">
+                <div className="font-bold text-emerald-900 dark:text-emerald-300 truncate">6. Master_Admin</div>
+                <div className="text-slate-500 dark:text-slate-400 font-mono">{registeredAdmins.length} email</div>
               </div>
             </div>
           </div>
@@ -472,18 +472,18 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             <div
               className={`p-3 rounded-xl text-xs flex items-center gap-2 border ${
                 statusType === 'success'
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200'
                   : statusType === 'error'
-                  ? 'bg-rose-50 border-rose-300 text-rose-900'
-                  : 'bg-slate-100 border-slate-300 text-slate-800'
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800/60 text-rose-900 dark:text-rose-200'
+                  : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200'
               }`}
             >
               {statusType === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               ) : statusType === 'error' ? (
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
               ) : (
-                <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+                <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               )}
               <span>{statusMessage}</span>
             </div>
@@ -491,16 +491,16 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
           {/* Confirmation Dialog for Mutating Master Sheet Operations */}
           {pendingConfirmAction && (
-            <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl space-y-3">
+            <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 rounded-xl space-y-3">
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div className="text-xs text-amber-950 space-y-1">
+                <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-amber-950 dark:text-amber-200 space-y-1">
                   <div className="font-bold">
                     {pendingConfirmAction === 'push'
                       ? 'Konfirmasi: Perbarui Seluruh 6 Tab Master Google Spreadsheet?'
                       : 'Konfirmasi: Muat & Timpa Data Aplikasi dari Master Google Spreadsheet?'}
                   </div>
-                  <p className="text-amber-800 leading-relaxed">
+                  <p className="text-amber-800 dark:text-amber-300/90 leading-relaxed">
                     {pendingConfirmAction === 'push'
                       ? `Tindakan ini akan memperbarui seluruh isi tab Master_User_Guru (${teachers.length} guru), Isian_Logbook, Identitas_Sekolah, Master_Nilai_Habits, Pengaturan_Sistem, dan Master_Admin di Google Spreadsheet & Cloud Firestore.`
                       : 'Tindakan ini akan membaca data dari Master Google Spreadsheet dan memperbarui daftar guru, isian logbook, identitas sekolah, admin terdaftar, dan pengaturan di aplikasi & Cloud Firestore.'}
@@ -511,7 +511,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setPendingConfirmAction(null)}
-                  className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                  className="px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
                 >
                   Batal
                 </button>
@@ -531,7 +531,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
           {/* Section 1: Master Google Spreadsheet Connection */}
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Link URL atau ID Master Google Spreadsheet:
               </label>
               <input
@@ -539,19 +539,19 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 value={spreadsheetUrl}
                 onChange={(e) => handleUrlChange(e.target.value)}
                 placeholder="Klik 'Buat Master Google Spreadsheet Baru' atau tempel URL Google Sheets..."
-                className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
               />
-              <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1 flex-wrap gap-2">
+              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex-wrap gap-2">
                 <span>
                   ID Terdeteksi:{' '}
-                  <strong className="font-mono text-slate-800">{spreadsheetId || '-'}</strong>
+                  <strong className="font-mono text-slate-800 dark:text-slate-200">{spreadsheetId || '-'}</strong>
                 </span>
                 {spreadsheetUrl && (
                   <a
                     href={spreadsheetUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-emerald-700 hover:underline font-semibold"
+                    className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline font-semibold"
                   >
                     <ExternalLink className="w-3 h-3" />
                     <span>Buka Master Spreadsheet</span>
@@ -576,7 +576,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 type="button"
                 onClick={() => setPendingConfirmAction('push')}
                 disabled={isLoading || (!spreadsheetId.trim() && !appsScriptUrl.trim())}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-colors shadow-xs"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-colors shadow-xs"
               >
                 <UploadCloud className={`w-3.5 h-3.5 ${isLoading ? 'animate-pulse' : ''}`} />
                 <span>Simpan Semua ke Sheet</span>
@@ -586,43 +586,43 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 type="button"
                 onClick={() => setPendingConfirmAction('pull')}
                 disabled={isLoading || (!spreadsheetId.trim() && !appsScriptUrl.trim())}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold transition-colors shadow-xs"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold transition-colors shadow-xs"
               >
-                <FolderDown className="w-3.5 h-3.5 text-emerald-700" />
+                <FolderDown className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                 <span>Tarik Data dari Sheet</span>
               </button>
             </div>
 
             {config.lastSyncedAt && (
-              <div className="text-[11px] text-slate-500 text-right">
-                Terakhir disinkronkan: <strong className="text-slate-700">{config.lastSyncedAt}</strong>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 text-right">
+                Terakhir disinkronkan: <strong className="text-slate-700 dark:text-slate-200">{config.lastSyncedAt}</strong>
               </div>
             )}
 
             {/* Section 2: Google Apps Script Bridge (Universal Multi-Browser without Login) */}
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Cloud className="w-4 h-4 text-emerald-700" />
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Cloud className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                     <span>Jembatan Apps Script Web App (Akses Langsung Guru Tanpa Login Google)</span>
                   </h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
                     Opsional namun direkomendasikan: pasang skrip di Master Google Spreadsheet agar semua browser (HP Guru / Admin) bisa membaca &amp; menyimpan langsung ke Google Spreadsheet tanpa perlu login OAuth berulang.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAppsScriptCode(!showAppsScriptCode)}
-                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-[11px] font-semibold text-slate-700"
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200"
                 >
-                  <Code2 className="w-3.5 h-3.5 text-emerald-700" />
+                  <Code2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                   <span>{showAppsScriptCode ? 'Tutup Kode' : 'Lihat Kode Script'}</span>
                 </button>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   URL Web App Google Apps Script (`.../exec`):
                 </label>
                 <input
@@ -630,26 +630,26 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   value={appsScriptUrl}
                   onChange={(e) => setAppsScriptUrl(e.target.value)}
                   placeholder="https://script.google.com/macros/s/AKfycb.../exec"
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                  className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
                 />
               </div>
 
               {showAppsScriptCode && (
                 <div className="space-y-2 pt-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-slate-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                       Cara Pasang: Buka Master Spreadsheet → Ekstensi → Apps Script → Tempel → Deploy Web App (Anyone)
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyAppsScript}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-md text-[11px] font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-md text-[11px] font-semibold shrink-0"
                     >
                       {copiedScript ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                       <span>{copiedScript ? 'Tersalin!' : 'Salin Code.gs'}</span>
                     </button>
                   </div>
-                  <pre className="p-3 bg-slate-900 text-emerald-300 rounded-lg text-[10px] font-mono overflow-x-auto max-h-48 leading-relaxed">
+                  <pre className="p-3 bg-slate-900 dark:bg-slate-950 text-emerald-300 rounded-lg text-[10px] font-mono overflow-x-auto max-h-48 leading-relaxed border border-slate-800">
                     {generateMasterAppsScriptCode()}
                   </pre>
                 </div>
@@ -657,33 +657,33 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             </div>
 
             {/* Auto-Sync Toggle */}
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-between gap-3">
               <div>
-                <h4 className="text-xs font-bold text-slate-900">
+                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
                   Sinkronisasi Otomatis Setiap Perubahan &amp; Pengisian Log
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Menyimpan perubahan data user, identitas sekolah, dan logbook ke Cloud &amp; Master Spreadsheet secara otomatis
                 </p>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
                 <input
                   type="checkbox"
                   checked={autoSync}
                   onChange={(e) => setAutoSync(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                <div className="w-9 h-5 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
               </label>
             </div>
 
             {/* CSV Backup Exports */}
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h4 className="text-xs font-bold text-slate-900">
+                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
                   Cadangan Format CSV (Master User &amp; Isian Logbook)
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Unduh tabel terpisah untuk arsip sekolah atau impor manual ke Google Sheets
                 </p>
               </div>
@@ -691,7 +691,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleExportMasterUsersCSV}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold shadow-xs transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>CSV User Guru</span>
@@ -699,7 +699,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleExportLogsCSV}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold shadow-xs transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>CSV Logbook</span>
@@ -710,11 +710,11 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+            className="px-4 py-2 text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-600"
           >
             Tutup
           </button>

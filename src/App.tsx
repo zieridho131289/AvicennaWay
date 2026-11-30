@@ -21,6 +21,7 @@ import { WeeklyResumeView } from './components/WeeklyResumeView';
 import { DUMMY_ADMIN_TEMPLATES } from './data/mockData';
 import {
   getAccessToken,
+  getCurrentFirebaseUser,
   initAuth,
   isVerifiedGoogleAdmin,
   testFirestoreConnection,
@@ -56,6 +57,7 @@ import {
   getStoredSettings,
   getStoredSheetsConfig,
   getStoredTeachers,
+  getStoredTheme,
   getStoredWaGatewayToken,
   recordAppreciationSent,
   recordReminderSent,
@@ -67,11 +69,13 @@ import {
   saveSettings,
   saveSheetsConfig,
   saveTeachers,
+  saveTheme,
   submitDailyLog,
 } from './services/storage';
 import {
   AdminSession,
   AvicennaValueItem,
+  DatedDailyLogEntry,
   DayOfWeek,
   GoogleSheetsConfig,
   HabitItem,
@@ -79,8 +83,17 @@ import {
   ReminderScheduleSettings,
   SchoolIdentity,
   TeacherStaff,
+  ThemeMode,
 } from './types';
-import { formatIndonesianDateFull, getTodayDateISO } from './utils/calendarStats';
+import {
+  formatIndonesianDateFull,
+  getActiveWorkWeekDates,
+  getTodayDateISO,
+  isLogEntryFilled,
+  isWorkingDayISO,
+  normalizeDateToISO,
+  toDayOfWeekOrNull,
+} from './utils/calendarStats';
 import {
   createWhatsAppUrl,
   dispatchWhatsAppViaGateway,
@@ -125,11 +138,24 @@ export default function App() {
   const [adminsModalOpen, setAdminsModalOpen] = useState<boolean>(false);
   const [editingTeacherTarget, setEditingTeacherTarget] = useState<TeacherStaff | null>(null);
 
+  // Theme state (Light / Dark)
+  const [theme, setTheme] = useState<ThemeMode>(getStoredTheme());
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    saveTheme(theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
   // Cloud auth status
   const [isGoogleCloudAuthed, setIsGoogleCloudAuthed] = useState<boolean>(false);
   const privateTeacherMapRef = useRef<Record<string, { phoneNumber: string; email: string }>>({});
   const registeredAdminsRef = useRef<RegisteredAdmin[]>(registeredAdmins);
   registeredAdminsRef.current = registeredAdmins;
+  const pendingSubmittedLogsRef = useRef<Record<string, Record<string, DatedDailyLogEntry>>>({});
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -174,7 +200,7 @@ export default function App() {
     return anySynced;
   };
 
-  // Helper: merge public teachers with admin PII or cached local PII
+  // Helper: merge public teachers with admin PII + pending recent local log submissions
   const mergeTeachersWithPII = (
     publicList: TeacherStaff[],
     piiMap: Record<string, { phoneNumber: string; email: string }>,
@@ -184,8 +210,44 @@ export default function App() {
     return publicList.map((pub) => {
       const pii = piiMap[pub.id];
       const existing = currentById.get(pub.id);
+      const pendingForTeacher = pendingSubmittedLogsRef.current[pub.id];
+
+      let mergedDailyLogs = pub.dailyLogs ? { ...pub.dailyLogs } : {};
+      let mergedDays = pub.days ? { ...pub.days } : pub.days;
+
+      if (pendingForTeacher) {
+        Object.entries(pendingForTeacher).forEach(([dateKey, pendingEntry]) => {
+          const incomingEntry = mergedDailyLogs[dateKey];
+          if (incomingEntry && isLogEntryFilled(incomingEntry)) {
+            // Cloud has caught up with this submission
+            delete pendingForTeacher[dateKey];
+          } else {
+            mergedDailyLogs[dateKey] = pendingEntry;
+            const dow = toDayOfWeekOrNull(dateKey);
+            if (dow && mergedDays) {
+              const activeSlot = getActiveWorkWeekDates().find((s) => s.day === dow);
+              const slotDate = normalizeDateToISO(mergedDays[dow]?.date) || activeSlot?.date || dateKey;
+              if (dateKey >= slotDate) {
+                mergedDays[dow] = {
+                  day: dow,
+                  date: dateKey,
+                  isFilled: true,
+                  filledAt: pendingEntry.filledAt,
+                  characterValue: pendingEntry.characterValue,
+                  habitValue: pendingEntry.habitValue,
+                  reflection: pendingEntry.reflection,
+                  notes: pendingEntry.notes,
+                };
+              }
+            }
+          }
+        });
+      }
+
       return {
         ...pub,
+        days: mergedDays,
+        dailyLogs: mergedDailyLogs,
         phoneNumber: pii?.phoneNumber || pub.phoneNumber || existing?.phoneNumber || '',
         email: pii?.email || pub.email || existing?.email || '',
       };
@@ -260,8 +322,15 @@ export default function App() {
           }).then((res) => {
             if (res.success && res.data) {
               if (res.data.teachers) {
-                setTeachers(res.data.teachers);
-                saveTeachers(res.data.teachers);
+                setTeachers((prev) => {
+                  const merged = mergeTeachersWithPII(
+                    res.data!.teachers!,
+                    privateTeacherMapRef.current,
+                    prev
+                  );
+                  saveTeachers(merged);
+                  return merged;
+                });
               }
               if (res.data.schoolIdentity) {
                 setSchoolIdentity(res.data.schoolIdentity);
@@ -517,23 +586,36 @@ export default function App() {
       characterValue,
       habitValue,
       reflection,
-      notes
+      notes,
+      teachers
     );
+    const currentTeacher = updated.find((t) => t.id === teacherId);
+    const normalizedTarget = normalizeDateToISO(selectedDate);
+    if (currentTeacher && normalizedTarget && currentTeacher.dailyLogs?.[normalizedTarget]) {
+      if (!pendingSubmittedLogsRef.current[teacherId]) {
+        pendingSubmittedLogsRef.current[teacherId] = {};
+      }
+      pendingSubmittedLogsRef.current[teacherId][normalizedTarget] =
+        currentTeacher.dailyLogs[normalizedTarget];
+    }
+
     setTeachers(updated);
     setDailyLogOpen(false);
     setQuickLogDate(undefined);
 
-    const currentTeacher = updated.find((t) => t.id === teacherId);
+    const hasVerifiedCloudUser = Boolean(
+      isGoogleCloudAuthed || getCurrentFirebaseUser()?.emailVerified
+    );
 
     // 1. Persist to Cloud Firestore (if signed in with verified Google account)
-    if (currentTeacher && isGoogleCloudAuthed) {
+    if (currentTeacher && hasVerifiedCloudUser) {
       updateTeacherLogDaysCloud(currentTeacher).catch((e) =>
         console.warn('Firestore log update notice:', e)
       );
     }
 
     // 2. Sync to Master Google Spreadsheet (OAuth API + Apps Script Bridge)
-    await syncMasterSpreadsheetSnapshot({
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
       teachers: updated,
       schoolIdentity,
       avicennaValues,
@@ -558,10 +640,10 @@ export default function App() {
       setTimeout(() => {
         setAppreciationTeacher(currentTeacher);
       }, 500);
-    } else if (!isGoogleCloudAuthed && !sheetsConfig.appsScriptWebAppUrl) {
-      showToast('Log disimpan lokal. Hubungkan Google/Apps Script agar tersimpan ke Master Spreadsheet & semua browser.');
+    } else if (!hasVerifiedCloudUser && !syncedSheet && !sheetsConfig.appsScriptWebAppUrl) {
+      showToast('Log disimpan lokal & pengisian otomatis terkunci. Hubungkan Google/Apps Script untuk sinkron lintas browser.');
     } else {
-      showToast('Daily log & 7 Habits tersimpan ke Cloud & Master Spreadsheet!');
+      showToast('Daily log & 7 Habits tersimpan! Formulir tanggal ini otomatis terkunci.');
     }
   };
 
@@ -1020,10 +1102,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col text-slate-900 font-sans antialiased">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-4 z-50 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 animate-bounce">
+        <div className="fixed top-20 right-4 z-50 bg-slate-900 dark:bg-slate-800 text-white text-xs px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 dark:border-slate-600 flex items-center gap-2 animate-bounce">
           <Sparkles className="w-4 h-4 text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
@@ -1039,24 +1121,27 @@ export default function App() {
         schoolIdentity={schoolIdentity}
         incompleteCount={incompleteCount}
         isGoogleCloudAuthed={isGoogleCloudAuthed}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       {/* Main Content Viewport */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Daily Auto-WA Admin Alert Banner (When scheduled time reached & teachers unfilled today) */}
+        {/* Daily Auto-WA Admin Alert Banner (Working Days Senin-Jumat Only) */}
         {isAdmin &&
           settings.autoReminderDaily &&
           !autoWaBannerDismissed &&
+          isWorkingDayISO(todayISO) &&
           unfilledToday.length > 0 &&
           settings.lastAutoReminderDate !== todayISO && (
-            <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="text-emerald-950">
+            <div className="mb-5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="text-emerald-950 dark:text-emerald-100">
                 <span className="font-bold">
                   Jadwal WA Otomatis ({settings.dailyReminderTime} WIB ·{' '}
                   {formatIndonesianDateFull(todayISO)}):
                 </span>{' '}
                 Terdeteksi{' '}
-                <strong className="font-mono text-rose-700">{unfilledToday.length} guru/staf</strong>{' '}
+                <strong className="font-mono text-rose-700 dark:text-rose-400">{unfilledToday.length} guru/staf</strong>{' '}
                 belum mengisi logbook hari ini.
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1067,7 +1152,7 @@ export default function App() {
                       const summary = generateAdminDailySummaryMessage(teachers, todayISO, settings);
                       window.open(createWhatsAppUrl(adminWaNumber, summary), '_blank', 'noopener,noreferrer');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 font-semibold transition-colors"
                   >
                     Kirim Info ke Admin WA
                   </button>
@@ -1082,7 +1167,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setAutoWaBannerDismissed(true)}
-                  className="px-2 py-1 text-emerald-700 hover:text-emerald-950 font-semibold"
+                  className="px-2 py-1 text-emerald-700 dark:text-emerald-300 hover:text-emerald-950 dark:hover:text-white font-semibold"
                 >
                   Tutup
                 </button>
@@ -1142,18 +1227,18 @@ export default function App() {
       </main>
 
       {/* Minimalist Footer: Nama Sekolah, Alamat, dan Copyright */}
-      <footer className="border-t border-slate-200/80 bg-white py-5 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <footer className="border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 mt-12 transition-colors">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left">
-            <span className="font-semibold text-slate-800">{schoolIdentity.name}</span>
+            <span className="font-semibold text-slate-800 dark:text-slate-200">{schoolIdentity.name}</span>
             {schoolIdentity.address && (
               <>
-                <span className="hidden sm:inline text-slate-300">·</span>
+                <span className="hidden sm:inline text-slate-300 dark:text-slate-600">·</span>
                 <span>{schoolIdentity.address}</span>
               </>
             )}
           </div>
-          <span className="text-slate-500 font-medium">© 2026 @zieridho13</span>
+          <span className="text-slate-500 dark:text-slate-400 font-medium">© 2026 @zieridho13</span>
         </div>
       </footer>
 
@@ -1213,6 +1298,8 @@ export default function App() {
           onSubmitLog={handleSubmitDailyLog}
           initialTeacherId={quickLogTeacherId}
           initialDate={quickLogDate}
+          isAdmin={isAdmin}
+          settings={settings}
         />
       )}
 

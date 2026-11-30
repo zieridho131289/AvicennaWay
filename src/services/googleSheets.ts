@@ -14,7 +14,7 @@ import {
   buildEmptyActiveWeekDays,
   getDayNameIndonesian,
   getTeacherAllLogs,
-  getTodayDateISO,
+  normalizeDateToISO,
   toDayOfWeekOrNull,
 } from '../utils/calendarStats';
 import { clearAccessToken, getAccessToken } from './firebaseAuth';
@@ -190,6 +190,8 @@ function buildMasterTabRows(data: FullAppDatabasePayload) {
     ['waAppreciationTemplate', cfg.waAppreciationTemplate || '', 'Template Teks WA Apresiasi & Sertifikat 100%'],
     ['certificateTitle', cfg.certificateTitle || '', 'Judul Sertifikat Penghargaan 100%'],
     ['certificateBodyText', cfg.certificateBodyText || '', 'Kalimat Utama Sertifikat Penghargaan'],
+    ['autoLockFilledLog', String(cfg.autoLockFilledLog !== false), 'Matikan otomatis form jika tanggal sudah terisi'],
+    ['autoCloseAtCutoff', String(cfg.autoCloseAtCutoff !== false), 'Tutup otomatis pengisian setelah Jumat 17.00 WIB'],
   ];
 
   // 6. Master_Admin (Registered Email Admins & Dummy Admin Accounts)
@@ -402,7 +404,7 @@ export async function syncFullMasterSpreadsheet(
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          valueInputOption: 'USER_ENTERED',
+          valueInputOption: 'RAW',
           data: [
             { range: `${MASTER_SHEET_TABS.USERS}!A1`, values: userRows },
             { range: `${MASTER_SHEET_TABS.LOGS}!A1`, values: logRows },
@@ -534,6 +536,14 @@ function parseMasterSheetRanges(
       waAppreciationTemplate: sMap.waAppreciationTemplate || fallbackData.settings.waAppreciationTemplate || '',
       certificateTitle: sMap.certificateTitle || fallbackData.settings.certificateTitle || '',
       certificateBodyText: sMap.certificateBodyText || fallbackData.settings.certificateBodyText || '',
+      autoLockFilledLog:
+        sMap.autoLockFilledLog !== undefined
+          ? sMap.autoLockFilledLog.toLowerCase() !== 'false'
+          : fallbackData.settings.autoLockFilledLog ?? true,
+      autoCloseAtCutoff:
+        sMap.autoCloseAtCutoff !== undefined
+          ? sMap.autoCloseAtCutoff.toLowerCase() !== 'false'
+          : fallbackData.settings.autoCloseAtCutoff ?? true,
     };
   }
 
@@ -569,15 +579,21 @@ function parseMasterSheetRanges(
 
     if (logValues && logValues.length > 1) {
       logValues.slice(1).forEach((row) => {
-        const [, timestamp, teacherId, , , , , dayRaw, dateRaw, charVal, habitVal, reflection, notes] = row;
+        const [, timestampRaw, teacherIdRaw, , , , , dayRaw, dateRaw, charVal, habitVal, reflection, notes] = row;
+        const teacherId = String(teacherIdRaw ?? '').trim();
         const teacher = teacherMap.get(teacherId);
         if (!teacher) return;
 
         const cleanDate =
-          dateRaw && /^\d{4}-\d{2}-\d{2}$/.test(String(dateRaw).trim())
-            ? String(dateRaw).trim()
-            : getTodayDateISO();
+          normalizeDateToISO(dateRaw) || normalizeDateToISO(timestampRaw);
+        if (!cleanDate) return;
+
         const dayLabel = (dayRaw && String(dayRaw).trim()) || getDayNameIndonesian(cleanDate);
+        const timestamp = timestampRaw !== undefined && timestampRaw !== null ? String(timestampRaw).trim() : '';
+        const cleanChar = charVal && String(charVal).trim() !== '-' ? String(charVal).trim() : undefined;
+        const cleanHabit = habitVal && String(habitVal).trim() !== '-' ? String(habitVal).trim() : undefined;
+        const cleanReflection = reflection && String(reflection).trim() !== '-' ? String(reflection).trim() : undefined;
+        const cleanNotes = notes && String(notes).trim() !== '-' ? String(notes).trim() : undefined;
 
         if (!teacher.dailyLogs) teacher.dailyLogs = {};
         teacher.dailyLogs[cleanDate] = {
@@ -585,28 +601,29 @@ function parseMasterSheetRanges(
           dayLabel,
           isFilled: true,
           filledAt: timestamp || undefined,
-          characterValue: charVal && charVal !== '-' ? charVal : undefined,
-          habitValue: habitVal && habitVal !== '-' ? habitVal : undefined,
-          reflection: reflection && reflection !== '-' ? reflection : undefined,
-          notes: notes && notes !== '-' ? notes : undefined,
+          characterValue: cleanChar,
+          habitValue: cleanHabit,
+          reflection: cleanReflection,
+          notes: cleanNotes,
         };
 
-        const dayOfWeek = VALID_DAYS.includes(dayRaw as DayOfWeek)
-          ? (dayRaw as DayOfWeek)
+        const dayStr = String(dayRaw ?? '').trim();
+        const dayOfWeek = VALID_DAYS.includes(dayStr as DayOfWeek)
+          ? (dayStr as DayOfWeek)
           : toDayOfWeekOrNull(cleanDate);
 
         if (dayOfWeek) {
           const existingSlot = teacher.days[dayOfWeek];
-          if (!existingSlot?.isFilled || cleanDate >= (existingSlot.date || '')) {
+          if (!existingSlot?.isFilled || cleanDate >= (normalizeDateToISO(existingSlot.date) || '')) {
             teacher.days[dayOfWeek] = {
               day: dayOfWeek,
               date: cleanDate,
               isFilled: true,
               filledAt: timestamp || undefined,
-              characterValue: charVal && charVal !== '-' ? charVal : undefined,
-              habitValue: habitVal && habitVal !== '-' ? habitVal : undefined,
-              reflection: reflection && reflection !== '-' ? reflection : undefined,
-              notes: notes && notes !== '-' ? notes : undefined,
+              characterValue: cleanChar,
+              habitValue: cleanHabit,
+              reflection: cleanReflection,
+              notes: cleanNotes,
             };
           }
         }
@@ -735,10 +752,10 @@ export async function appendLogToGoogleSheet(
     }
 
     const range = `${MASTER_SHEET_TABS.LOGS}!A:M`;
-    const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED`;
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW`;
 
     const row = [
-      `${teacher.id}_${log.day}`,
+      `${teacher.id}_${log.date || log.day}`,
       log.filledAt || new Date().toISOString(),
       teacher.id,
       teacher.name,
@@ -890,17 +907,34 @@ function getOrCreateTab(ss, name) {
   return sheet;
 }
 
+function readTabMatrix(ss, name) {
+  var sheet = getOrCreateTab(ss, name);
+  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Jakarta';
+  var values = sheet.getDataRange().getValues();
+  return values.map(function (row) {
+    return row.map(function (cell) {
+      if (cell instanceof Date) {
+        if (cell.getHours() === 0 && cell.getMinutes() === 0 && cell.getSeconds() === 0) {
+          return Utilities.formatDate(cell, tz, 'yyyy-MM-dd');
+        }
+        return Utilities.formatDate(cell, tz, 'yyyy-MM-dd HH:mm');
+      }
+      return cell;
+    });
+  });
+}
+
 function doGet(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var payload = {
       success: true,
-      users: getOrCreateTab(ss, TABS.USERS).getDataRange().getValues(),
-      logs: getOrCreateTab(ss, TABS.LOGS).getDataRange().getValues(),
-      school: getOrCreateTab(ss, TABS.SCHOOL).getDataRange().getValues(),
-      valuesHabits: getOrCreateTab(ss, TABS.VALUES_HABITS).getDataRange().getValues(),
-      settings: getOrCreateTab(ss, TABS.SETTINGS).getDataRange().getValues(),
-      admins: getOrCreateTab(ss, TABS.ADMINS).getDataRange().getValues(),
+      users: readTabMatrix(ss, TABS.USERS),
+      logs: readTabMatrix(ss, TABS.LOGS),
+      school: readTabMatrix(ss, TABS.SCHOOL),
+      valuesHabits: readTabMatrix(ss, TABS.VALUES_HABITS),
+      settings: readTabMatrix(ss, TABS.SETTINGS),
+      admins: readTabMatrix(ss, TABS.ADMINS),
       updatedAt: new Date().toISOString()
     };
     return ContentService
@@ -917,7 +951,9 @@ function writeTabMatrix(ss, tabName, matrix) {
   if (!matrix || !matrix.length) return;
   var sheet = getOrCreateTab(ss, tabName);
   sheet.clearContents();
-  sheet.getRange(1, 1, matrix.length, matrix[0].length).setValues(matrix);
+  var range = sheet.getRange(1, 1, matrix.length, matrix[0].length);
+  range.setNumberFormat('@STRING@');
+  range.setValues(matrix);
   sheet.setFrozenRows(1);
 }
 

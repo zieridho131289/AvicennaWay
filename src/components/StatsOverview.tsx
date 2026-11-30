@@ -32,18 +32,20 @@ export const StatsOverview: React.FC<StatsOverviewProps> = ({
       {/* Stat 1: Total Peserta */}
       <button
         onClick={() => onFilterChange && onFilterChange('all')}
-        className={`p-4 bg-white rounded-xl border text-left transition-all hover:border-slate-300 ${
-          activeFilter === 'all' ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200'
+        className={`p-4 bg-white dark:bg-slate-900 rounded-xl border text-left transition-all hover:border-slate-300 dark:hover:border-slate-700 ${
+          activeFilter === 'all'
+            ? 'border-emerald-500 ring-1 ring-emerald-500'
+            : 'border-slate-200 dark:border-slate-800'
         }`}
       >
-        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
           <span>Total Partisipan</span>
-          <Users className="w-4 h-4 text-slate-400" />
+          <Users className="w-4 h-4 text-slate-400 dark:text-slate-500" />
         </div>
-        <div className="text-2xl font-bold font-mono tabular-nums text-slate-900">
+        <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
           {total}
         </div>
-        <div className="mt-2 text-xs text-slate-500 flex items-center gap-1.5">
+        <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
           <span>Guru &amp; Tenaga Kependidikan</span>
         </div>
       </button>
@@ -51,19 +53,21 @@ export const StatsOverview: React.FC<StatsOverviewProps> = ({
       {/* Stat 2: Tuntas 100% */}
       <button
         onClick={() => onFilterChange && onFilterChange('100')}
-        className={`p-4 bg-white rounded-xl border text-left transition-all hover:border-slate-300 ${
-          activeFilter === '100' ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200'
+        className={`p-4 bg-white dark:bg-slate-900 rounded-xl border text-left transition-all hover:border-slate-300 dark:hover:border-slate-700 ${
+          activeFilter === '100'
+            ? 'border-emerald-500 ring-1 ring-emerald-500'
+            : 'border-slate-200 dark:border-slate-800'
         }`}
       >
-        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
           <span>Tuntas 100% (Apresiasi)</span>
           <Award className="w-4 h-4 text-amber-500" />
         </div>
-        <div className="text-2xl font-bold font-mono tabular-nums text-emerald-600">
+        <div className="text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
           {completed100}
         </div>
-        <div className="mt-2 text-xs text-slate-500 flex items-center gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+        <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
           <span>Berhak mendapat video &amp; sertifikat</span>
         </div>
       </button>
@@ -71,32 +75,34 @@ export const StatsOverview: React.FC<StatsOverviewProps> = ({
       {/* Stat 3: Belum 100% */}
       <button
         onClick={() => onFilterChange && onFilterChange('incomplete')}
-        className={`p-4 bg-white rounded-xl border text-left transition-all hover:border-slate-300 ${
-          activeFilter === 'incomplete' ? 'border-amber-500 ring-1 ring-amber-500' : 'border-slate-200'
+        className={`p-4 bg-white dark:bg-slate-900 rounded-xl border text-left transition-all hover:border-slate-300 dark:hover:border-slate-700 ${
+          activeFilter === 'incomplete'
+            ? 'border-amber-500 ring-1 ring-amber-500'
+            : 'border-slate-200 dark:border-slate-800'
         }`}
       >
-        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
           <span>Belum 100% (Perlu Reminder)</span>
-          <MessageSquareText className="w-4 h-4 text-amber-600" />
+          <MessageSquareText className="w-4 h-4 text-amber-600 dark:text-amber-400" />
         </div>
-        <div className="text-2xl font-bold font-mono tabular-nums text-amber-600">
+        <div className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
           {incomplete}
         </div>
-        <div className="mt-2 text-xs text-slate-500 flex items-center gap-1.5">
+        <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
           <span>Siap kirim pengingat WhatsApp</span>
         </div>
       </button>
 
       {/* Stat 4: Kepatuhan Sekolah */}
-      <div className="p-4 bg-white rounded-xl border border-slate-200 text-left">
-        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+      <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-left">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
           <span>Tingkat Kepatuhan Mingguan</span>
-          <TrendingUp className="w-4 h-4 text-emerald-600" />
+          <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
         </div>
-        <div className="text-2xl font-bold font-mono tabular-nums text-slate-900">
+        <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
           {complianceRate}%
         </div>
-        <div className="mt-2 text-xs text-slate-500 flex items-center gap-1.5">
+        <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
           <span>{totalDaysFilled} dari {totalDaysPossible} log · {getActiveWeekRangeLabel()}</span>
         </div>
       </div>

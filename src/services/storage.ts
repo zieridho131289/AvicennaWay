@@ -18,12 +18,14 @@ import {
   ReminderScheduleSettings,
   SchoolIdentity,
   TeacherStaff,
+  ThemeMode,
 } from '../types';
 import {
   formatLocalDateISO,
   getActiveWorkWeekDates,
   getDayNameIndonesian,
   getTodayDateISO,
+  normalizeDateToISO,
   toDayOfWeekOrNull,
 } from '../utils/calendarStats';
 
@@ -35,6 +37,25 @@ const SHEETS_CONFIG_KEY = 'avicenna_sheets_config_v1';
 const ADMIN_SESSION_KEY = 'avicenna_admin_session_v1';
 const SCHOOL_IDENTITY_KEY = 'avicenna_school_identity_v1';
 const REGISTERED_ADMINS_KEY = 'avicenna_registered_admins_v2';
+const THEME_STORAGE_KEY = 'avicenna_theme_mode_v1';
+
+// THEME MODE (Light / Dark)
+export function getStoredTheme(): ThemeMode {
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    return raw === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+export function saveTheme(theme: ThemeMode): void {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch (e) {
+    console.error(e);
+  }
+}
 
 // SCHOOL IDENTITY
 export function getStoredSchoolIdentity(): SchoolIdentity {
@@ -266,7 +287,19 @@ export function getStoredSettings(): ReminderScheduleSettings {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(INITIAL_SCHEDULE_SETTINGS));
       return INITIAL_SCHEDULE_SETTINGS;
     }
-    return JSON.parse(raw) as ReminderScheduleSettings;
+    const parsed = JSON.parse(raw) as Partial<ReminderScheduleSettings>;
+    return {
+      ...INITIAL_SCHEDULE_SETTINGS,
+      ...parsed,
+      autoLockFilledLog:
+        parsed.autoLockFilledLog !== undefined
+          ? Boolean(parsed.autoLockFilledLog)
+          : INITIAL_SCHEDULE_SETTINGS.autoLockFilledLog,
+      autoCloseAtCutoff:
+        parsed.autoCloseAtCutoff !== undefined
+          ? Boolean(parsed.autoCloseAtCutoff)
+          : INITIAL_SCHEDULE_SETTINGS.autoCloseAtCutoff,
+    };
   } catch (e) {
     return INITIAL_SCHEDULE_SETTINGS;
   }
@@ -309,20 +342,23 @@ export function submitDailyLog(
   characterValue: string,
   habitValue: string,
   reflection: string,
-  notes?: string
+  notes?: string,
+  currentTeachers?: TeacherStaff[]
 ): TeacherStaff[] {
-  const current = getStoredTeachers();
+  const current =
+    currentTeachers && currentTeachers.length > 0 ? currentTeachers : getStoredTeachers();
   const now = new Date();
   const timeStr = `${formatLocalDateISO(now)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const isIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(selectedDateOrDay);
+  const normalizedSelected = normalizeDateToISO(selectedDateOrDay);
 
   const updated = current.map((t) => {
     if (t.id === teacherId) {
-      let targetDate = selectedDateOrDay;
-      if (!isIsoDate) {
+      let targetDate = normalizedSelected;
+      if (!targetDate) {
         const legacyDay = selectedDateOrDay as DayOfWeek;
         const activeSlot = getActiveWorkWeekDates().find((s) => s.day === legacyDay);
-        targetDate = activeSlot?.date || t.days?.[legacyDay]?.date || getTodayDateISO();
+        targetDate =
+          activeSlot?.date || normalizeDateToISO(t.days?.[legacyDay]?.date) || getTodayDateISO();
       }
       const dayLabel = getDayNameIndonesian(targetDate);
       const dayOfWeek = toDayOfWeekOrNull(targetDate);

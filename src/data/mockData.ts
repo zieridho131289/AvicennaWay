@@ -591,6 +591,8 @@ Salam hormat & bangga,
   certificateTitle: 'BINTANG AVICENNA WAY',
   certificateBodyText:
     'Atas keteladanan, konsistensi, dan integritas mencapai 100% kelengkapan Daily Log Avicenna Way & 7 Habits pekan ini, menunjukkan dedikasi nyata dalam pengamalan nilai karakter.',
+  autoLockFilledLog: true,
+  autoCloseAtCutoff: true,
 };
 
 export const INITIAL_REGISTERED_ADMINS: RegisteredAdmin[] = [

@@ -66,7 +66,11 @@ export interface ReminderScheduleSettings {
   waAppreciationTemplate?: string;
   certificateTitle?: string;
   certificateBodyText?: string;
+  autoLockFilledLog?: boolean;
+  autoCloseAtCutoff?: boolean;
 }
+
+export type ThemeMode = 'light' | 'dark';
 
 export interface SchoolIdentity {
   name: string;

@@ -154,25 +154,25 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-800">
+            <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-800 dark:text-emerald-300">
               <School className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 leading-tight">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
                 Pengaturan Identitas &amp; Foto Sekolah
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Ubah foto gedung sekolah, nama lembaga, logo inisial, dan pejabat sertifikat
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -181,19 +181,19 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
         {/* Content Form */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1 space-y-6">
           {/* SECTION 1: FOTO SEKOLAH (BERANDA & RESUME) */}
-          <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div className="space-y-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <Camera className="w-4 h-4 text-emerald-700" />
+              <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Camera className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                 <span>Foto Gedung Sekolah (Tampil di Beranda &amp; Resume)</span>
               </h4>
-              <span className="text-[10px] text-emerald-800 bg-emerald-100 font-semibold px-2 py-0.5 rounded">
+              <span className="text-[10px] text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/70 font-semibold px-2 py-0.5 rounded">
                 Dapat Diedit Admin
               </span>
             </div>
 
             {/* Current Image Preview */}
-            <div className="relative h-44 w-full rounded-xl overflow-hidden border border-slate-300 shadow-inner group">
+            <div className="relative h-44 w-full rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 shadow-inner group">
               <img
                 src={currentHero}
                 alt={form.name}
@@ -207,7 +207,7 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
             </div>
 
             {uploadError && (
-              <div className="text-xs text-rose-600 bg-rose-50 p-2 rounded-lg border border-rose-200">
+              <div className="text-xs text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 p-2 rounded-lg border border-rose-200 dark:border-rose-800/60">
                 {uploadError}
               </div>
             )}
@@ -230,7 +230,7 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                   <Upload className="w-3.5 h-3.5" />
                   <span>Unggah Foto dari Komputer</span>
                 </button>
-                <p className="text-[10px] text-slate-400 mt-1 text-center">
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 text-center">
                   Mendukung file JPG, PNG, WebP (maks 5 MB)
                 </p>
               </div>
@@ -245,12 +245,12 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                         '/src/assets/images/avicenna_school_campus_1794464193346.jpg',
                     }))
                   }
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold shadow-xs transition-colors"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                  <RotateCcw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                   <span>Gunakan Foto Kampus Default</span>
                 </button>
-                <p className="text-[10px] text-slate-400 mt-1 text-center">
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 text-center">
                   Foto gedung kampus Avicenna asli
                 </p>
               </div>
@@ -258,7 +258,7 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
 
             {/* Manual URL field */}
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Atau Tempelkan Link URL Foto Eksternal:
               </label>
               <input
@@ -266,23 +266,23 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                 value={form.heroImageUrl || ''}
                 onChange={(e) => setForm({ ...form, heroImageUrl: e.target.value })}
                 placeholder="https://contoh.sch.id/gedung-sekolah.jpg"
-                className="w-full text-xs px-3 py-1.5 border border-slate-300 rounded-lg font-mono bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full text-xs px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
           </div>
 
           {/* SECTION 1B: LOGO PROFIL WEBSITE */}
-          <div className="space-y-3 bg-emerald-50/50 border border-emerald-200 rounded-xl p-4">
+          <div className="space-y-3 bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-4">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <ImageIcon className="w-4 h-4 text-emerald-700" />
+              <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                 <span>Logo Profil Website (Tampil di Navbar, Favicon &amp; Sertifikat)</span>
               </h4>
               {form.logoUrl && (
                 <button
                   type="button"
                   onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
-                  className="text-[11px] font-semibold text-rose-700 hover:underline inline-flex items-center gap-1"
+                  className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 hover:underline inline-flex items-center gap-1"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Pakai Inisial Saja</span>
@@ -292,12 +292,12 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
               {/* Live Brand Badge Preview */}
-              <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-2xs shrink-0">
+              <div className="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 shadow-2xs shrink-0">
                 {form.logoUrl ? (
                   <img
                     src={form.logoUrl}
                     alt="Pratinjau Logo Website"
-                    className="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-white"
+                    className="w-10 h-10 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white"
                   />
                 ) : (
                   <span className="w-10 h-10 rounded-lg bg-emerald-800 text-white flex items-center justify-center font-bold text-sm">
@@ -305,10 +305,10 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                   </span>
                 )}
                 <div className="text-left">
-                  <div className="text-xs font-bold text-slate-900 max-w-[160px] truncate">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white max-w-[160px] truncate">
                     {form.name || 'Avicenna Way'}
                   </div>
-                  <div className="text-[10px] text-slate-500">
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
                     {form.logoUrl ? 'Logo Gambar Aktif' : 'Menggunakan Inisial'}
                   </div>
                 </div>
@@ -331,12 +331,12 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                     <Upload className="w-3.5 h-3.5" />
                     <span>Upload Logo Website</span>
                   </button>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
                     PNG/JPG/WebP (otomatis dioptimasi 192×192 px)
                   </span>
                 </div>
                 {logoUploadError && (
-                  <div className="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1 rounded border border-rose-200">
+                  <div className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1 rounded border border-rose-200 dark:border-rose-800/60">
                     {logoUploadError}
                   </div>
                 )}
@@ -346,14 +346,14 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
 
           {/* SECTION 2: PROFIL LEMBAGA */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5 border-b pb-1">
-              <Building2 className="w-3.5 h-3.5 text-emerald-700" />
+            <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-700 pb-1">
+              <Building2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
               <span>Profil Lembaga &amp; Lembaga Pendidikan</span>
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Nama Resmi Sekolah / Lembaga:
                 </label>
                 <input
@@ -362,12 +362,12 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Contoh: Sekolah Avicenna Leadership"
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Inisial Logo (1-4 Karakter):
                 </label>
                 <input
@@ -379,13 +379,13 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                     setForm({ ...form, logoInitial: e.target.value.toUpperCase() })
                   }
                   placeholder="AW"
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-mono font-bold text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Visi Karakter / Tagline Sekolah:
               </label>
               <input
@@ -393,13 +393,13 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                 value={form.tagline}
                 onChange={(e) => setForm({ ...form, tagline: e.target.value })}
                 placeholder="Contoh: Membangun Karakter Unggul & Jiwa Kepemimpinan Berintegritas"
-                className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Tahun Ajaran Aktif:
                 </label>
                 <input
@@ -407,12 +407,12 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                   value={form.academicYear}
                   onChange={(e) => setForm({ ...form, academicYear: e.target.value })}
                   placeholder="Contoh: Tahun Ajaran 2026/2027"
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
+                  className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Website / Portal Sekolah:
                 </label>
                 <input
@@ -420,14 +420,14 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                   value={form.website}
                   onChange={(e) => setForm({ ...form, website: e.target.value })}
                   placeholder="https://avicenna.sch.id"
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-mono"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Alamat Lengkap Sekolah:
                 </label>
                 <input
@@ -435,12 +435,12 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
                   placeholder="Jl. Raya Fatmawati, Cilandak, Jakarta Selatan"
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
+                  className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Nomor Telepon / Kontak Resmi:
                 </label>
                 <input
@@ -448,7 +448,7 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="021-75908899"
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-mono"
                 />
               </div>
             </div>
@@ -456,14 +456,14 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
 
           {/* SECTION 3: PEJABAT PENGESAH */}
           <div className="space-y-3 pt-1">
-            <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5 border-b pb-1">
-              <UserCheck className="w-3.5 h-3.5 text-amber-700" />
+            <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-700 pb-1">
+              <UserCheck className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
               <span>Pejabat Penandatangan Piagam &amp; Sertifikat 100%</span>
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Nama Lengkap &amp; Gelar:
                 </label>
                 <input
@@ -474,12 +474,12 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                     setForm({ ...form, principalName: e.target.value })
                   }
                   placeholder="Dr. Irwan Syahputra, M.Pd."
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
+                  className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   NIP / NIY:
                 </label>
                 <input
@@ -489,13 +489,13 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                     setForm({ ...form, principalNip: e.target.value })
                   }
                   placeholder="19780512 200212 1 003"
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-mono"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Jabatan Pengesah Resmi:
               </label>
               <input
@@ -505,17 +505,17 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
                   setForm({ ...form, principalTitle: e.target.value })
                 }
                 placeholder="Koordinator Avicenna Way & Kepala Lembaga"
-                className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
+                className="w-full text-xs px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
               />
             </div>
           </div>
 
           {/* Footer Save & Reset */}
-          <div className="pt-3 flex items-center justify-between border-t border-slate-200">
+          <div className="pt-3 flex items-center justify-between border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={handleReset}
-              className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1"
+              className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Kembalikan Default</span>
@@ -525,7 +525,7 @@ export const SchoolIdentitySettingsModal: React.FC<SchoolIdentitySettingsModalPr
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                className="px-4 py-2 text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
               >
                 Batal
               </button>

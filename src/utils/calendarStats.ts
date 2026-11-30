@@ -49,10 +49,72 @@ export function getCurrentMonthKey(): string {
   return getTodayDateISO().slice(0, 7);
 }
 
+/**
+ * Normalizes dates from strings ("YYYY-MM-DD", "YYYY-MM-DD HH:mm", ISO timestamps,
+ * "DD/MM/YYYY", "YYYY/MM/DD") or Excel/Sheets numeric serials into local "YYYY-MM-DD".
+ */
+export function normalizeDateToISO(raw: unknown): string {
+  if (raw === null || raw === undefined || raw === '') return '';
+
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 25000 && raw < 90000) {
+    const wholeDays = Math.floor(raw);
+    const utcMs = Date.UTC(1899, 11, 30 + wholeDays);
+    const dt = new Date(utcMs);
+    const y = dt.getUTCFullYear();
+    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(dt.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  const str = String(raw).trim();
+  if (!str) return '';
+
+  // Exact YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
+  }
+
+  // ISO timestamp with time/timezone (e.g. "2026-11-25T17:00:00.000Z" from Apps Script)
+  if (/[T ].*(Z|[+-]\d{2}:?\d{2})$/i.test(str) || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) {
+    const dt = new Date(str);
+    if (!Number.isNaN(dt.getTime())) {
+      return formatLocalDateISO(dt);
+    }
+  }
+
+  // Local "YYYY-MM-DD HH:mm" or "YYYY/MM/DD"
+  const ymdMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s.*)?$/);
+  if (ymdMatch) {
+    const y = ymdMatch[1];
+    const m = ymdMatch[2].padStart(2, '0');
+    const d = ymdMatch[3].padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  // "DD/MM/YYYY" or "DD-MM-YYYY"
+  const dmyMatch = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:\s.*)?$/);
+  if (dmyMatch) {
+    const d = dmyMatch[1].padStart(2, '0');
+    const m = dmyMatch[2].padStart(2, '0');
+    const y = dmyMatch[3];
+    return `${y}-${m}-${d}`;
+  }
+
+  return '';
+}
+
 export function parseLocalDate(dateStr: string): Date {
-  const [y, m, d] = dateStr.split('-').map(Number);
+  const normalized = normalizeDateToISO(dateStr) || dateStr;
+  const [y, m, d] = normalized.split('-').map(Number);
   if (!y || !m || !d) return new Date();
   return new Date(y, m - 1, d);
+}
+
+export function isWorkingDayISO(dateStr: string): boolean {
+  const normalized = normalizeDateToISO(dateStr);
+  if (!normalized) return false;
+  const dow = parseLocalDate(normalized).getDay();
+  return dow >= 1 && dow <= 5;
 }
 
 export function getDayNameIndonesian(dateStr: string): string {
@@ -63,6 +125,87 @@ export function getDayNameIndonesian(dateStr: string): string {
 export function toDayOfWeekOrNull(dateStr: string): DayOfWeek | null {
   const name = getDayNameIndonesian(dateStr);
   return VALID_WORK_DAYS.includes(name as DayOfWeek) ? (name as DayOfWeek) : null;
+}
+
+/**
+ * Checks if a logbook entry actually contains filled data (handles boolean/string flags or populated fields).
+ */
+export function isLogEntryFilled(
+  entry: Partial<DailyLogDayStatus | DatedDailyLogEntry> | null | undefined
+): boolean {
+  if (!entry) return false;
+  const rawFilled: unknown = entry.isFilled;
+  if (rawFilled === true) return true;
+  if (typeof rawFilled === 'string' && rawFilled.trim().toLowerCase() === 'true') {
+    return true;
+  }
+  const hasReflection = Boolean(entry.reflection && entry.reflection.trim().length > 0 && entry.reflection.trim() !== '-');
+  const hasCharacterAndTimestamp = Boolean(
+    entry.characterValue &&
+      entry.characterValue.trim().length > 0 &&
+      entry.characterValue.trim() !== '-' &&
+      entry.filledAt &&
+      entry.filledAt.trim().length > 0
+  );
+  return hasReflection || hasCharacterAndTimestamp;
+}
+
+export interface FormattedLogTimestampParts {
+  dayName: string;
+  dateISO: string;
+  dateDisplay: string;
+  timeWib: string;
+  fullLabel: string;
+}
+
+/**
+ * Formats filledAt + fallback date into Hari, Tanggal, Jam WIB, and Waktu lengkap.
+ */
+export function formatLogTimestampParts(
+  filledAt?: string,
+  fallbackDate?: string
+): FormattedLogTimestampParts {
+  const rawTimestamp = (filledAt || '').trim();
+  const dateFromFallback = normalizeDateToISO(fallbackDate);
+  const dateFromTimestamp = normalizeDateToISO(rawTimestamp);
+  const dateISO = dateFromFallback || dateFromTimestamp;
+
+  let timePart = '';
+  if (rawTimestamp) {
+    if (/[T ].*(Z|[+-]\d{2}:?\d{2})$/i.test(rawTimestamp) || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(rawTimestamp)) {
+      const dt = new Date(rawTimestamp);
+      if (!Number.isNaN(dt.getTime())) {
+        timePart = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      }
+    } else {
+      const hmMatch = rawTimestamp.match(/(?:^|\s|T)(\d{1,2})[:.](\d{2})(?::\d{2})?(?:\s*WIB)?$/i) ||
+        rawTimestamp.match(/\b(\d{1,2})[:.](\d{2})\b/);
+      if (hmMatch) {
+        timePart = `${hmMatch[1].padStart(2, '0')}:${hmMatch[2]}`;
+      }
+    }
+  }
+
+  const dayName = dateISO ? getDayNameIndonesian(dateISO) : '-';
+  let dateDisplay = dateISO || '-';
+  if (dateISO) {
+    const dt = parseLocalDate(dateISO);
+    dateDisplay = `${dt.getDate()} ${SHORT_MONTHS_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+  }
+  const timeWib = timePart ? `${timePart} WIB` : 'Waktu belum tercatat';
+  const fullLabel = dateISO
+    ? timePart
+      ? `${dayName}, ${dateDisplay} · ${timeWib}`
+      : `${dayName}, ${dateDisplay}`
+    : rawTimestamp || '-';
+
+  return {
+    dayName,
+    dateISO,
+    dateDisplay,
+    timeWib,
+    fullLabel,
+  };
 }
 
 export interface ActiveWorkDaySlot {
@@ -86,6 +229,18 @@ export function getActiveWorkWeekDates(refDate: Date = new Date()): ActiveWorkDa
     const shortLabel = `${dt.getDate()} ${SHORT_MONTHS_ID[dt.getMonth()]}`;
     return { day, date: iso, shortLabel };
   });
+}
+
+export function getWorkWeekDatesByOffset(
+  weekOffset: number = 0,
+  refDate: Date = new Date()
+): ActiveWorkDaySlot[] {
+  const shifted = new Date(
+    refDate.getFullYear(),
+    refDate.getMonth(),
+    refDate.getDate() + weekOffset * 7
+  );
+  return getActiveWorkWeekDates(shifted);
 }
 
 /**
@@ -113,6 +268,18 @@ export function getActiveWeekRangeLabel(refDate: Date = new Date()): string {
   return `${sDay} ${sMonth} ${sYear} – ${eDay} ${eMonth} ${eYear}`;
 }
 
+export function getWeekRangeLabelByOffset(
+  weekOffset: number = 0,
+  refDate: Date = new Date()
+): string {
+  const shifted = new Date(
+    refDate.getFullYear(),
+    refDate.getMonth(),
+    refDate.getDate() + weekOffset * 7
+  );
+  return getActiveWeekRangeLabel(shifted);
+}
+
 export function buildEmptyActiveWeekDays(
   refDate: Date = new Date()
 ): Record<DayOfWeek, DailyLogDayStatus> {
@@ -129,8 +296,9 @@ export function buildEmptyActiveWeekDays(
 }
 
 export function formatIndonesianDateFull(dateStr: string): string {
-  if (!dateStr) return '-';
-  const dt = parseLocalDate(dateStr);
+  const normalized = normalizeDateToISO(dateStr);
+  if (!normalized) return '-';
+  const dt = parseLocalDate(normalized);
   const dayName = WEEKDAYS_ID[dt.getDay()];
   const dayNum = dt.getDate();
   const monthName = MONTHS_ID[dt.getMonth()];
@@ -229,35 +397,53 @@ export function getCalendarMonthGrid(monthKey: string): {
 
 /**
  * Merges legacy weekly `days` and calendar-keyed `dailyLogs` into a unified date map.
+ * Normalizes dates and handles any string/boolean filled representations cleanly.
  */
 export function getTeacherAllLogs(teacher: TeacherStaff): Record<string, DatedDailyLogEntry> {
   const merged: Record<string, DatedDailyLogEntry> = {};
 
   VALID_WORK_DAYS.forEach((day) => {
     const entry = teacher.days?.[day];
-    if (entry && entry.isFilled && entry.date && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
-      merged[entry.date] = {
-        date: entry.date,
-        dayLabel: entry.day || getDayNameIndonesian(entry.date),
-        isFilled: true,
-        filledAt: entry.filledAt,
-        characterValue: entry.characterValue,
-        habitValue: entry.habitValue,
-        reflection: entry.reflection,
-        notes: entry.notes,
-      };
+    if (entry && isLogEntryFilled(entry)) {
+      const cleanDate =
+        normalizeDateToISO(entry.date) || normalizeDateToISO(entry.filledAt);
+      if (cleanDate) {
+        merged[cleanDate] = {
+          date: cleanDate,
+          dayLabel: entry.day || getDayNameIndonesian(cleanDate),
+          isFilled: true,
+          filledAt: entry.filledAt,
+          characterValue: entry.characterValue,
+          habitValue: entry.habitValue,
+          reflection: entry.reflection,
+          notes: entry.notes,
+        };
+      }
     }
   });
 
   if (teacher.dailyLogs) {
     Object.entries(teacher.dailyLogs).forEach(([dateKey, entry]) => {
-      if (entry && entry.isFilled) {
-        const cleanDate = entry.date || dateKey;
-        merged[cleanDate] = {
-          ...entry,
-          date: cleanDate,
-          dayLabel: entry.dayLabel || getDayNameIndonesian(cleanDate),
-        };
+      if (entry && isLogEntryFilled(entry)) {
+        const cleanDate =
+          normalizeDateToISO(entry.date) ||
+          normalizeDateToISO(dateKey) ||
+          normalizeDateToISO(entry.filledAt);
+        if (cleanDate) {
+          const prev = merged[cleanDate];
+          merged[cleanDate] = {
+            ...prev,
+            ...entry,
+            date: cleanDate,
+            dayLabel: entry.dayLabel || prev?.dayLabel || getDayNameIndonesian(cleanDate),
+            isFilled: true,
+            filledAt: entry.filledAt || prev?.filledAt,
+            characterValue: entry.characterValue || prev?.characterValue,
+            habitValue: entry.habitValue || prev?.habitValue,
+            reflection: entry.reflection || prev?.reflection,
+            notes: entry.notes || prev?.notes,
+          };
+        }
       }
     });
   }
@@ -266,20 +452,20 @@ export function getTeacherAllLogs(teacher: TeacherStaff): Record<string, DatedDa
 }
 
 /**
- * Resolves the teacher's Senin–Jumat daily log entries strictly for the real active calendar week.
+ * Resolves the teacher's Senin–Jumat daily log entries for any given week's slots.
  */
-export function getTeacherActiveWeekDays(
+export function getTeacherWeekDaysBySlots(
   teacher: TeacherStaff,
-  refDate: Date = new Date()
+  slots: ActiveWorkDaySlot[]
 ): Record<DayOfWeek, DailyLogDayStatus & { shortLabel: string }> {
-  const slots = getActiveWorkWeekDates(refDate);
   const allLogs = getTeacherAllLogs(teacher);
   const result = {} as Record<DayOfWeek, DailyLogDayStatus & { shortLabel: string }>;
 
   slots.forEach((slot) => {
     const dated = allLogs[slot.date];
     const legacySlot = teacher.days?.[slot.day];
-    if (dated && dated.isFilled) {
+    const legacyNormalizedDate = normalizeDateToISO(legacySlot?.date);
+    if (dated && isLogEntryFilled(dated)) {
       result[slot.day] = {
         day: slot.day,
         date: slot.date,
@@ -291,12 +477,13 @@ export function getTeacherActiveWeekDays(
         reflection: dated.reflection,
         notes: dated.notes,
       };
-    } else if (legacySlot && legacySlot.isFilled && legacySlot.date === slot.date) {
+    } else if (legacySlot && isLogEntryFilled(legacySlot) && legacyNormalizedDate === slot.date) {
       result[slot.day] = {
         ...legacySlot,
         day: slot.day,
         date: slot.date,
         shortLabel: slot.shortLabel,
+        isFilled: true,
       };
     } else {
       result[slot.day] = {
@@ -309,6 +496,103 @@ export function getTeacherActiveWeekDays(
   });
 
   return result;
+}
+
+/**
+ * Resolves the teacher's Senin–Jumat daily log entries strictly for the real active calendar week.
+ */
+export function getTeacherActiveWeekDays(
+  teacher: TeacherStaff,
+  refDate: Date = new Date()
+): Record<DayOfWeek, DailyLogDayStatus & { shortLabel: string }> {
+  return getTeacherWeekDaysBySlots(teacher, getActiveWorkWeekDates(refDate));
+}
+
+export function getTeacherWeekCompletionStats(
+  teacher: TeacherStaff,
+  slots: ActiveWorkDaySlot[]
+): {
+  filledCount: number;
+  totalDays: number;
+  percentage: number;
+  is100Percent: boolean;
+  missedDays: DayOfWeek[];
+} {
+  const weekDays = getTeacherWeekDaysBySlots(teacher, slots);
+  const filledCount = VALID_WORK_DAYS.filter((day) => weekDays[day]?.isFilled).length;
+  const totalDays = VALID_WORK_DAYS.length;
+  const percentage = Math.round((filledCount / totalDays) * 100);
+  const missedDays = VALID_WORK_DAYS.filter((day) => !weekDays[day]?.isFilled);
+
+  return {
+    filledCount,
+    totalDays,
+    percentage,
+    is100Percent: percentage === 100,
+    missedDays,
+  };
+}
+
+export interface SubmissionLockStatus {
+  isLocked: boolean;
+  lockReasonType: 'open' | 'filled' | 'cutoff' | 'admin_unlocked';
+  title: string;
+  description: string;
+}
+
+/**
+ * Determines whether Daily Log Avicenna Way & 7 Habits should be automatically locked/shut off
+ * for the given teacher + date.
+ */
+export function getSubmissionLockStatus(
+  selectedDate: string,
+  isDateAlreadyFilled: boolean,
+  settings?: { autoLockFilledLog?: boolean; autoCloseAtCutoff?: boolean },
+  adminUnlocked: boolean = false
+): SubmissionLockStatus {
+  if (adminUnlocked) {
+    return {
+      isLocked: false,
+      lockReasonType: 'admin_unlocked',
+      title: 'Mode Edit Admin Aktif',
+      description: 'Kunci pengisian dibuka sementara oleh Admin Utama untuk pembaruan data.',
+    };
+  }
+
+  const autoLockFilled = settings?.autoLockFilledLog !== false;
+  if (isDateAlreadyFilled && autoLockFilled) {
+    return {
+      isLocked: true,
+      lockReasonType: 'filled',
+      title: 'Pengisian Dimatikan Otomatis (Sudah Terisi)',
+      description:
+        'Data Daily Log Avicenna Way & 7 Habits untuk tanggal ini sudah tercatat masuk di sistem, sehingga formulir dinonaktifkan otomatis agar tidak ganda atau terbaca ulang.',
+    };
+  }
+
+  const autoCloseCutoff = settings?.autoCloseAtCutoff !== false;
+  const normalized = normalizeDateToISO(selectedDate);
+  if (autoCloseCutoff && normalized) {
+    const slots = getActiveWorkWeekDates(parseLocalDate(normalized));
+    const fridayISO = slots[slots.length - 1]?.date || normalized;
+    const [fy, fm, fd] = fridayISO.split('-').map(Number);
+    const fridayCutoff = new Date(fy, (fm || 1) - 1, fd || 1, 17, 0, 0, 0);
+    if (new Date().getTime() > fridayCutoff.getTime()) {
+      return {
+        isLocked: true,
+        lockReasonType: 'cutoff',
+        title: 'Pengisian Ditutup Otomatis (Melewati Batas Jumat 17.00 WIB)',
+        description: `Batas akhir pengisian pekan tersebut (${formatIndonesianDateFull(fridayISO)} pukul 17.00 WIB) telah terlewati. Hubungi Admin Utama jika perlu membuka kunci pengisian.`,
+      };
+    }
+  }
+
+  return {
+    isLocked: false,
+    lockReasonType: 'open',
+    title: 'Pengisian Terbuka',
+    description: 'Silakan pilih nilai karakter Avicenna Way & 7 Habits untuk tanggal terpilih.',
+  };
 }
 
 export interface MonthlyWeekBucket {
@@ -467,16 +751,23 @@ export function getTeacherMultiMonthTrend(
 
 export function getSchoolOverallProgressAnalytics(
   teachers: TeacherStaff[],
-  monthKey: string
+  monthKey: string,
+  weekOffset: number = 0
 ) {
   const units: SchoolUnit[] = ['SD Avicenna', 'SMP Avicenna', 'SMA Avicenna', 'Staf & Operasional'];
+  const weekSlots = getWorkWeekDatesByOffset(weekOffset);
 
   const unitStats = units.map((unit) => {
     const group = teachers.filter((t) => t.unit === unit);
     const totalTeachers = group.length;
-    const completed100Count = group.filter((t) => getCompletionStats(t).is100Percent).length;
+    const completed100Count = group.filter(
+      (t) => getTeacherWeekCompletionStats(t, weekSlots).is100Percent
+    ).length;
     const weeklyPossible = totalTeachers * 5;
-    const weeklyFilled = group.reduce((sum, t) => sum + getCompletionStats(t).filledCount, 0);
+    const weeklyFilled = group.reduce(
+      (sum, t) => sum + getTeacherWeekCompletionStats(t, weekSlots).filledCount,
+      0
+    );
     const weeklyRate = weeklyPossible > 0 ? Math.round((weeklyFilled / weeklyPossible) * 100) : 0;
 
     const monthlyRates = group.map((t) => getTeacherMonthlyRecap(t, monthKey).percentage);
@@ -500,9 +791,9 @@ export function getSchoolOverallProgressAnalytics(
     };
   });
 
-  const dailyDistribution = getActiveWorkWeekDates().map((slot) => {
+  const dailyDistribution = weekSlots.map((slot) => {
     const filledCount = teachers.filter(
-      (t) => getTeacherActiveWeekDays(t)[slot.day]?.isFilled
+      (t) => getTeacherWeekDaysBySlots(t, weekSlots)[slot.day]?.isFilled
     ).length;
     const total = teachers.length;
     const percentage = total > 0 ? Math.round((filledCount / total) * 100) : 0;
@@ -514,7 +805,7 @@ export function getSchoolOverallProgressAnalytics(
   let zeroFilled = 0;
 
   teachers.forEach((t) => {
-    const s = getCompletionStats(t);
+    const s = getTeacherWeekCompletionStats(t, weekSlots);
     if (s.is100Percent) perfect100 += 1;
     else if (s.filledCount > 0) inProgress += 1;
     else zeroFilled += 1;

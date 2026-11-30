@@ -25,6 +25,8 @@ import {
   TeacherStaff,
 } from '../types';
 import { auth, db } from './firebaseAuth';
+import { INITIAL_SCHEDULE_SETTINGS } from '../data/mockData';
+import { isLogEntryFilled, normalizeDateToISO } from '../utils/calendarStats';
 
 export enum OperationType {
   CREATE = 'create',
@@ -82,11 +84,13 @@ function sanitizeDaysMap(days: Record<DayOfWeek, DailyLogDayStatus>): Record<str
   const result: Record<string, Record<string, unknown>> = {};
   const dayList: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
   for (const d of dayList) {
-    const entry = days[d] || { day: d, date: '', isFilled: false };
+    const entry = days?.[d] || { day: d, date: '', isFilled: false };
+    const filled = isLogEntryFilled(entry);
+    const cleanDate = normalizeDateToISO(entry.date) || entry.date || '';
     const cleanEntry: Record<string, unknown> = {
-      day: entry.day,
-      date: entry.date || '',
-      isFilled: Boolean(entry.isFilled),
+      day: entry.day || d,
+      date: cleanDate,
+      isFilled: filled,
     };
     if (entry.filledAt) cleanEntry.filledAt = entry.filledAt;
     if (entry.characterValue) cleanEntry.characterValue = entry.characterValue;
@@ -103,25 +107,30 @@ function sanitizeDailyLogsMap(
 ): Record<string, Record<string, unknown>> {
   if (!dailyLogs) return {};
   const result: Record<string, Record<string, unknown>> = {};
-  const keys = Object.keys(dailyLogs)
-    .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && dailyLogs[k]?.isFilled)
-    .sort((a, b) => b.localeCompare(a))
-    .slice(0, 400);
+  const entries: Array<[string, DatedDailyLogEntry]> = [];
+  Object.entries(dailyLogs).forEach(([k, entry]) => {
+    if (!entry || !isLogEntryFilled(entry)) return;
+    const cleanDate = normalizeDateToISO(entry.date) || normalizeDateToISO(k);
+    if (!cleanDate) return;
+    entries.push([cleanDate, { ...entry, date: cleanDate, isFilled: true }]);
+  });
 
-  for (const dateKey of keys) {
-    const entry = dailyLogs[dateKey];
-    const cleanEntry: Record<string, unknown> = {
-      date: entry.date || dateKey,
-      dayLabel: (entry.dayLabel || 'Senin').slice(0, 20),
-      isFilled: true,
-    };
-    if (entry.filledAt) cleanEntry.filledAt = entry.filledAt.slice(0, 60);
-    if (entry.characterValue) cleanEntry.characterValue = entry.characterValue.slice(0, 180);
-    if (entry.habitValue) cleanEntry.habitValue = entry.habitValue.slice(0, 200);
-    if (entry.reflection) cleanEntry.reflection = entry.reflection.slice(0, 2000);
-    if (entry.notes) cleanEntry.notes = entry.notes.slice(0, 500);
-    result[dateKey] = cleanEntry;
-  }
+  entries
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 400)
+    .forEach(([dateKey, entry]) => {
+      const cleanEntry: Record<string, unknown> = {
+        date: entry.date || dateKey,
+        dayLabel: (entry.dayLabel || 'Senin').slice(0, 20),
+        isFilled: true,
+      };
+      if (entry.filledAt) cleanEntry.filledAt = entry.filledAt.slice(0, 60);
+      if (entry.characterValue) cleanEntry.characterValue = entry.characterValue.slice(0, 180);
+      if (entry.habitValue) cleanEntry.habitValue = entry.habitValue.slice(0, 200);
+      if (entry.reflection) cleanEntry.reflection = entry.reflection.slice(0, 2000);
+      if (entry.notes) cleanEntry.notes = entry.notes.slice(0, 500);
+      result[dateKey] = cleanEntry;
+    });
   return result;
 }
 
@@ -202,6 +211,10 @@ export async function saveScheduleSettingsCloud(settings: ReminderScheduleSettin
       waAppreciationTemplate: String(settings.waAppreciationTemplate ?? '').slice(0, 2000),
       certificateTitle: String(settings.certificateTitle ?? '').slice(0, 200),
       certificateBodyText: String(settings.certificateBodyText ?? '').slice(0, 1000),
+      autoLockFilledLog:
+        settings.autoLockFilledLog !== undefined ? Boolean(settings.autoLockFilledLog) : true,
+      autoCloseAtCutoff:
+        settings.autoCloseAtCutoff !== undefined ? Boolean(settings.autoCloseAtCutoff) : true,
       updatedAt: new Date().toISOString(),
     };
     await setDoc(doc(db, 'app_config', 'schedule_settings'), payload);
@@ -570,7 +583,19 @@ export function subscribeToPublicCloudData(callbacks: CloudSubscriptionsCallback
       doc(db, 'app_config', 'schedule_settings'),
       (snap) => {
         if (snap.exists()) {
-          callbacks.onScheduleSettings?.(snap.data() as ReminderScheduleSettings);
+          const data = snap.data() as Partial<ReminderScheduleSettings>;
+          callbacks.onScheduleSettings?.({
+            ...INITIAL_SCHEDULE_SETTINGS,
+            ...data,
+            autoLockFilledLog:
+              data.autoLockFilledLog !== undefined
+                ? Boolean(data.autoLockFilledLog)
+                : INITIAL_SCHEDULE_SETTINGS.autoLockFilledLog,
+            autoCloseAtCutoff:
+              data.autoCloseAtCutoff !== undefined
+                ? Boolean(data.autoCloseAtCutoff)
+                : INITIAL_SCHEDULE_SETTINGS.autoCloseAtCutoff,
+          });
         }
       },
       (error) => {
