@@ -21,7 +21,9 @@ import {
   TeacherStaff,
 } from '../types';
 import {
+  formatCurrentHHMMSS,
   formatIndonesianDateFull,
+  formatLocalDateISO,
   formatLogTimestampParts,
   getActiveWeekRangeLabel,
   getActiveWorkWeekDates,
@@ -102,6 +104,14 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(false);
+  const [liveNow, setLiveNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setLiveNow(new Date());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const selectedTeacher = teachers.find((t) => t.id === selectedTeacherId);
   const currentStats = selectedTeacher ? getCompletionStats(selectedTeacher) : null;
@@ -504,7 +514,7 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                   <div className="pt-2 border-t border-current/15 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
                     <span className="inline-flex items-center gap-1 font-mono tabular-nums font-semibold">
                       <Clock className="w-3 h-3" />
-                      <span>Tercatat: {existingTimestamp.fullLabel}</span>
+                      <span>Waktu Input Tercatat: {existingTimestamp.submittedFullLabel}</span>
                     </span>
                     {existingDateEntry?.characterValue && (
                       <span>
@@ -594,6 +604,19 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
               className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 disabled:opacity-60 disabled:cursor-not-allowed"
             />
           </div>
+
+          {/* Live real-time submission clock indicator */}
+          {!lockStatus.isLocked && (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] text-emerald-900 dark:text-emerald-200">
+              <span className="flex items-center gap-1.5 font-medium">
+                <Clock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                <span>Waktu Penginputan Real-Time (otomatis tercatat saat simpan):</span>
+              </span>
+              <span className="font-mono font-bold tabular-nums shrink-0">
+                {formatIndonesianDateFull(formatLocalDateISO(liveNow))} · {formatCurrentHHMMSS(liveNow)} WIB
+              </span>
+            </div>
+          )}
 
           {/* Submit button */}
           <div className="pt-1">

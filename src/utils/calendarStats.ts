@@ -41,6 +41,20 @@ export function formatLocalDateISO(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+export function formatCurrentHHMM(date: Date = new Date()): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+export function formatCurrentHHMMSS(date: Date = new Date()): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(
+    date.getSeconds()
+  ).padStart(2, '0')}`;
+}
+
+export function formatRealClockTimestamp(date: Date = new Date()): string {
+  return `${formatLocalDateISO(date)} ${formatCurrentHHMMSS(date)}`;
+}
+
 export function getTodayDateISO(): string {
   return formatLocalDateISO(new Date());
 }
@@ -82,8 +96,8 @@ export function normalizeDateToISO(raw: unknown): string {
     }
   }
 
-  // Local "YYYY-MM-DD HH:mm" or "YYYY/MM/DD"
-  const ymdMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s.*)?$/);
+  // Local "YYYY-MM-DD HH:mm(:ss)" or "YYYY/MM/DD"
+  const ymdMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[\s,].*)?$/);
   if (ymdMatch) {
     const y = ymdMatch[1];
     const m = ymdMatch[2].padStart(2, '0');
@@ -92,7 +106,7 @@ export function normalizeDateToISO(raw: unknown): string {
   }
 
   // "DD/MM/YYYY" or "DD-MM-YYYY"
-  const dmyMatch = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:\s.*)?$/);
+  const dmyMatch = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[\s,].*)?$/);
   if (dmyMatch) {
     const d = dmyMatch[1].padStart(2, '0');
     const m = dmyMatch[2].padStart(2, '0');
@@ -154,12 +168,60 @@ export interface FormattedLogTimestampParts {
   dayName: string;
   dateISO: string;
   dateDisplay: string;
+  inputDateISO: string;
+  inputDayName: string;
+  inputDateDisplay: string;
+  isSameInputDate: boolean;
+  timePart: string;
   timeWib: string;
+  submittedFullLabel: string;
   fullLabel: string;
 }
 
+function extractTimeFromTimestamp(rawTimestamp: string): string {
+  if (!rawTimestamp) return '';
+
+  // ISO format with timezone / T separator
+  if (/[T ].*(Z|[+-]\d{2}:?\d{2})$/i.test(rawTimestamp) || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(rawTimestamp)) {
+    const dt = new Date(rawTimestamp);
+    if (!Number.isNaN(dt.getTime())) {
+      const hh = String(dt.getHours()).padStart(2, '0');
+      const mm = String(dt.getMinutes()).padStart(2, '0');
+      const ss = String(dt.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+  }
+
+  // Strip leading date expressions so DD.MM.YYYY never gets confused for HH.MM
+  const withoutLeadingDate = rawTimestamp
+    .replace(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}[\s,T]*/, '')
+    .replace(/^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}[\s,]*/, '')
+    .trim();
+
+  const target = withoutLeadingDate || rawTimestamp;
+  const hmsMatch = target.match(/\b(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*WIB)?\b/i);
+  if (hmsMatch) {
+    const hhNum = Number(hmsMatch[1]);
+    const mmNum = Number(hmsMatch[2]);
+    const ssNum = hmsMatch[3] !== undefined ? Number(hmsMatch[3]) : null;
+    if (hhNum >= 0 && hhNum <= 23 && mmNum >= 0 && mmNum <= 59 && (ssNum === null || (ssNum >= 0 && ssNum <= 59))) {
+      const hh = String(hhNum).padStart(2, '0');
+      const mm = String(mmNum).padStart(2, '0');
+      return ssNum !== null ? `${hh}:${mm}:${String(ssNum).padStart(2, '0')}` : `${hh}:${mm}`;
+    }
+  }
+
+  return '';
+}
+
+function formatShortDateDisplay(dateISO: string): string {
+  if (!dateISO) return '-';
+  const dt = parseLocalDate(dateISO);
+  return `${dt.getDate()} ${SHORT_MONTHS_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+}
+
 /**
- * Formats filledAt + fallback date into Hari, Tanggal, Jam WIB, and Waktu lengkap.
+ * Formats filledAt + fallback date into Hari, Tanggal, real submission Jam WIB, and Waktu lengkap.
  */
 export function formatLogTimestampParts(
   filledAt?: string,
@@ -169,30 +231,23 @@ export function formatLogTimestampParts(
   const dateFromFallback = normalizeDateToISO(fallbackDate);
   const dateFromTimestamp = normalizeDateToISO(rawTimestamp);
   const dateISO = dateFromFallback || dateFromTimestamp;
+  const inputDateISO = dateFromTimestamp || dateFromFallback;
 
-  let timePart = '';
-  if (rawTimestamp) {
-    if (/[T ].*(Z|[+-]\d{2}:?\d{2})$/i.test(rawTimestamp) || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(rawTimestamp)) {
-      const dt = new Date(rawTimestamp);
-      if (!Number.isNaN(dt.getTime())) {
-        timePart = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
-      }
-    } else {
-      const hmMatch = rawTimestamp.match(/(?:^|\s|T)(\d{1,2})[:.](\d{2})(?::\d{2})?(?:\s*WIB)?$/i) ||
-        rawTimestamp.match(/\b(\d{1,2})[:.](\d{2})\b/);
-      if (hmMatch) {
-        timePart = `${hmMatch[1].padStart(2, '0')}:${hmMatch[2]}`;
-      }
-    }
-  }
+  const timePart = extractTimeFromTimestamp(rawTimestamp);
 
   const dayName = dateISO ? getDayNameIndonesian(dateISO) : '-';
-  let dateDisplay = dateISO || '-';
-  if (dateISO) {
-    const dt = parseLocalDate(dateISO);
-    dateDisplay = `${dt.getDate()} ${SHORT_MONTHS_ID[dt.getMonth()]} ${dt.getFullYear()}`;
-  }
+  const dateDisplay = formatShortDateDisplay(dateISO);
+  const inputDayName = inputDateISO ? getDayNameIndonesian(inputDateISO) : '-';
+  const inputDateDisplay = formatShortDateDisplay(inputDateISO);
+  const isSameInputDate = Boolean(inputDateISO && dateISO && inputDateISO === dateISO);
+
   const timeWib = timePart ? `${timePart} WIB` : 'Waktu belum tercatat';
+  const submittedFullLabel = inputDateISO
+    ? timePart
+      ? `${inputDayName}, ${inputDateDisplay} · ${timeWib}`
+      : `${inputDayName}, ${inputDateDisplay}`
+    : rawTimestamp || '-';
+
   const fullLabel = dateISO
     ? timePart
       ? `${dayName}, ${dateDisplay} · ${timeWib}`
@@ -203,8 +258,76 @@ export function formatLogTimestampParts(
     dayName,
     dateISO,
     dateDisplay,
+    inputDateISO,
+    inputDayName,
+    inputDateDisplay,
+    isSameInputDate,
+    timePart,
     timeWib,
+    submittedFullLabel,
     fullLabel,
+  };
+}
+
+export interface DailyDispatchStatusParts {
+  hasRecord: boolean;
+  dateISO: string;
+  isToday: boolean;
+  timeWib: string;
+  displayLabel: string;
+}
+
+/**
+ * Parses lastReminderSentAt / lastAppreciationSentAt and compares against today's date
+ * so Status & WhatsApp updates accurately every day instead of keeping stale "Hari ini" labels.
+ */
+export function formatDailyDispatchStatusParts(
+  rawTimestamp?: string,
+  todayISO: string = getTodayDateISO()
+): DailyDispatchStatusParts {
+  const raw = (rawTimestamp || '').trim();
+  if (!raw) {
+    return {
+      hasRecord: false,
+      dateISO: '',
+      isToday: false,
+      timeWib: '',
+      displayLabel: '-',
+    };
+  }
+
+  const dateISO = normalizeDateToISO(raw);
+  const timePart = extractTimeFromTimestamp(raw);
+  const timeWib = timePart ? `${timePart} WIB` : '';
+
+  if (dateISO) {
+    const isToday = dateISO === todayISO;
+    const dayName = getDayNameIndonesian(dateISO);
+    const shortDate = formatShortDateDisplay(dateISO);
+    const displayLabel = isToday
+      ? timeWib
+        ? `Hari ini · ${timeWib}`
+        : 'Hari ini'
+      : timeWib
+      ? `${dayName.slice(0, 3)}, ${shortDate} · ${timeWib}`
+      : `${dayName.slice(0, 3)}, ${shortDate}`;
+
+    return {
+      hasRecord: true,
+      dateISO,
+      isToday,
+      timeWib,
+      displayLabel,
+    };
+  }
+
+  // Legacy string without date (e.g. "Hari ini 14:20") -> don't misreport as today
+  return {
+    hasRecord: true,
+    dateISO: '',
+    isToday: false,
+    timeWib,
+    displayLabel: timeWib ? `Riwayat lalu (${timeWib})` : raw,
   };
 }
 

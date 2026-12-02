@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Award,
@@ -19,18 +19,26 @@ import {
   User,
   UserCheck,
 } from 'lucide-react';
-import { DayOfWeek, SchoolIdentity, TeacherStaff } from '../types';
+import { DayOfWeek, ReminderScheduleSettings, SchoolIdentity, TeacherStaff } from '../types';
 import {
+  formatCurrentHHMM,
+  formatCurrentHHMMSS,
+  formatDailyDispatchStatusParts,
+  formatIndonesianDateFull,
+  formatLocalDateISO,
   formatLogTimestampParts,
   getActiveWeekRangeLabel,
   getCurrentMonthKey,
+  getDayNameIndonesian,
   getIndonesianMonthLabel,
   getSchoolOverallProgressAnalytics,
+  getTeacherAllLogs,
   getTeacherMonthlyRecap,
   getTeacherWeekCompletionStats,
   getTeacherWeekDaysBySlots,
   getWeekRangeLabelByOffset,
   getWorkWeekDatesByOffset,
+  isWorkingDayISO,
   shiftMonthKey,
 } from '../utils/calendarStats';
 import {
@@ -42,6 +50,7 @@ import {
 
 interface WeeklyResumeViewProps {
   teachers: TeacherStaff[];
+  settings?: ReminderScheduleSettings;
   onOpenAppreciation: (teacher: TeacherStaff) => void;
   onOpenPersonalReminder: (teacher: TeacherStaff) => void;
   onOpenQuickLog: (teacherId: string, dayOrDate?: DayOfWeek | string) => void;
@@ -55,6 +64,7 @@ interface WeeklyResumeViewProps {
 
 export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
   teachers,
+  settings,
   onOpenAppreciation,
   onOpenPersonalReminder,
   onOpenQuickLog,
@@ -71,13 +81,37 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedReflectionId, setExpandedReflectionId] = useState<string | null>(null);
 
+  // Live clock for daily Status & WhatsApp rollover + Settings schedule matching
+  const [liveNow, setLiveNow] = useState<Date>(() => new Date());
+  useEffect(() => {
+    const refreshClock = () => setLiveNow(new Date());
+    const timer = window.setInterval(refreshClock, 15000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshClock();
+    };
+    window.addEventListener('focus', refreshClock);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshClock);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  const todayISO = formatLocalDateISO(liveNow);
+  const currentHHMM = formatCurrentHHMM(liveNow);
+  const currentHHMMSS = formatCurrentHHMMSS(liveNow);
+  const dailyScheduleTime = settings?.dailyReminderTime || '16:00';
+  const weeklyScheduleDay = settings?.weeklyResumeDay || 'Jumat';
+  const weeklyScheduleTime = settings?.weeklyResumeTime || '15:30';
+
   // Period & Chart Controls (Weekly / Monthly)
   const [resumePeriodMode, setResumePeriodMode] = useState<'weekly' | 'monthly'>('weekly');
   const [resumeWeekOffset, setResumeWeekOffset] = useState<number>(0);
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(getCurrentMonthKey());
   const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
 
-  const activeWeekLabel = useMemo(() => getActiveWeekRangeLabel(), []);
+  const activeWeekLabel = useMemo(() => getActiveWeekRangeLabel(liveNow), [todayISO]);
   const resumeWeekSlots = useMemo(
     () => getWorkWeekDatesByOffset(resumeWeekOffset),
     [resumeWeekOffset]
@@ -121,7 +155,14 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
   });
 
   const handleQuickWhatsAppReminder = (teacher: TeacherStaff) => {
-    const msg = generatePersonalReminderMessage(teacher, coordinatorName, 'friendly');
+    const msg = generatePersonalReminderMessage(
+      teacher,
+      settings?.adminWhatsAppName || coordinatorName,
+      'friendly',
+      undefined,
+      settings?.adminWhatsAppNumber || settings?.coordinatorContact,
+      settings
+    );
     const url = createWhatsAppUrl(teacher.phoneNumber, msg);
     onReminderSent(teacher.id);
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -252,7 +293,8 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
             <div className="flex items-center gap-2 self-start sm:self-auto bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/20 text-xs">
               <Clock className="w-3.5 h-3.5 text-amber-300" />
               <span>
-                Batas Penutupan: <strong>Jumat, 17.00 WIB</strong>
+                Jadwal WA Harian: <strong>{dailyScheduleTime} WIB</strong> · Tutup:{' '}
+                <strong>Jumat, 17.00 WIB</strong>
               </span>
             </div>
           </div>
@@ -781,6 +823,33 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
 
       {/* Teachers List / Table */}
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="inline-flex items-center gap-1 font-semibold text-emerald-800 dark:text-emerald-400">
+              <Clock className="w-3.5 h-3.5" />
+              <span>Status Harian: {formatIndonesianDateFull(todayISO)}</span>
+            </span>
+            <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              ({currentHHMMSS} WIB)
+            </span>
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <span>
+              Jadwal WA Harian (Menu Setting):{' '}
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {settings?.autoReminderDaily !== false ? `${dailyScheduleTime} WIB (Aktif)` : 'Nonaktif'}
+              </strong>
+            </span>
+            <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">|</span>
+            <span>
+              Rekap Mingguan:{' '}
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {weeklyScheduleDay}, {weeklyScheduleTime} WIB
+              </strong>
+            </span>
+          </div>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold">
@@ -1009,27 +1078,112 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                         </td>
 
                         <td className="py-3.5 px-4 align-top">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
-                                {formatDisplayPhoneNumber(teacher.phoneNumber)}
-                              </span>
-                            </div>
+                          {(() => {
+                            const allLogs = getTeacherAllLogs(teacher);
+                            const todayLog = allLogs[todayISO];
+                            const isFilledToday = Boolean(todayLog?.isFilled);
+                            const todayTs = isFilledToday
+                              ? formatLogTimestampParts(todayLog?.filledAt, todayISO)
+                              : null;
+                            const isWorkDayToday = isWorkingDayISO(todayISO);
+                            const remStatus = formatDailyDispatchStatusParts(
+                              teacher.lastReminderSentAt,
+                              todayISO
+                            );
+                            const appStatus = formatDailyDispatchStatusParts(
+                              teacher.lastAppreciationSentAt,
+                              todayISO
+                            );
+                            const isAutoDailyOn = settings?.autoReminderDaily !== false;
+                            const hasGateway = Boolean(settings?.whatsappGatewayUrl?.trim());
+                            const isScheduleReached = currentHHMM >= dailyScheduleTime;
 
-                            {teacher.lastReminderSentAt && (
-                              <div className="text-[10px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3" />
-                                <span>Reminder: {teacher.lastReminderSentAt}</span>
-                              </div>
-                            )}
+                            return (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                    {formatDisplayPhoneNumber(teacher.phoneNumber)}
+                                  </span>
+                                </div>
 
-                            {teacher.lastAppreciationSentAt && (
-                              <div className="text-[10px] text-amber-700 dark:text-amber-400 flex items-center gap-1">
-                                <Award className="w-3 h-3" />
-                                <span>Apresiasi: {teacher.lastAppreciationSentAt}</span>
+                                {/* Daily Status Badge synced with Menu Setting schedule & current date */}
+                                {isFilledToday ? (
+                                  <div className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
+                                    <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                    <span>
+                                      Sudah Isi Hari Ini · {todayTs?.timeWib}
+                                    </span>
+                                  </div>
+                                ) : !isWorkDayToday ? (
+                                  <div className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                                    <Calendar className="w-3 h-3 shrink-0" />
+                                    <span>
+                                      Hari Libur ({getDayNameIndonesian(todayISO)})
+                                    </span>
+                                  </div>
+                                ) : remStatus.isToday ? (
+                                  <div className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
+                                    <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                    <span>
+                                      WA Hari Ini Terkirim ({remStatus.timeWib || `${currentHHMM} WIB`})
+                                    </span>
+                                  </div>
+                                ) : !isAutoDailyOn ? (
+                                  <div className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                    <AlertCircle className="w-3 h-3 text-amber-500 shrink-0" />
+                                    <span>Belum Isi Hari Ini (Auto-WA Off)</span>
+                                  </div>
+                                ) : !isScheduleReached ? (
+                                  <div className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
+                                    <Clock className="w-3 h-3 shrink-0" />
+                                    <span>
+                                      Menunggu Jadwal WA {dailyScheduleTime} WIB
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <div className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
+                                    <AlertCircle className="w-3 h-3 shrink-0" />
+                                    <span>
+                                      Jadwal {dailyScheduleTime} WIB Tercapai ·{' '}
+                                      {hasGateway ? 'Siap Auto-WA' : 'Perlu Kirim WA'}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {/* History labels with accurate date check (no stale "Hari ini") */}
+                                {remStatus.hasRecord && (
+                                  <div
+                                    className={`text-[10px] flex items-center gap-1 font-mono tabular-nums ${
+                                      remStatus.isToday
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                        : 'text-slate-500 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    <MessageCircle className="w-3 h-3 shrink-0" />
+                                    <span>Reminder: {remStatus.displayLabel}</span>
+                                  </div>
+                                )}
+
+                                {appStatus.hasRecord && (
+                                  <div className="text-[10px] text-amber-700 dark:text-amber-400 flex items-center gap-1 font-mono tabular-nums">
+                                    <Award className="w-3 h-3 shrink-0" />
+                                    <span>Apresiasi: {appStatus.displayLabel}</span>
+                                  </div>
+                                )}
+
+                                {(currentActiveStats.is100Percent || is100) &&
+                                  !appStatus.isToday &&
+                                  settings?.autoWeeklyResume && (
+                                    <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                                      <Clock className="w-3 h-3 shrink-0" />
+                                      <span>
+                                        Jadwal Rekap: {weeklyScheduleDay}, {weeklyScheduleTime} WIB
+                                      </span>
+                                    </div>
+                                  )}
                               </div>
-                            )}
-                          </div>
+                            );
+                          })()}
                         </td>
 
                         <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
@@ -1124,9 +1278,20 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                                               <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-3 pt-0.5">
                                                 {entry.reflection}
                                               </p>
-                                              <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono tabular-nums pt-1 flex items-center gap-1">
-                                                <Clock className="w-3 h-3" />
-                                                <span>{ts.timeWib}</span>
+                                              <div
+                                                className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono tabular-nums pt-1 space-y-0.5"
+                                                title={`Waktu Penginputan User: ${ts.submittedFullLabel}`}
+                                              >
+                                                <div className="flex items-center gap-1 font-semibold">
+                                                  <Clock className="w-3 h-3 shrink-0" />
+                                                  <span>Input: {ts.timeWib}</span>
+                                                </div>
+                                                {ts.inputDateISO && !ts.isSameInputDate && (
+                                                  <div className="text-[9px] text-slate-500 dark:text-slate-400 pl-4">
+                                                    Tgl input: {ts.inputDayName.slice(0, 3)},{' '}
+                                                    {ts.inputDateDisplay}
+                                                  </div>
+                                                )}
                                               </div>
                                             </>
                                           ) : (
@@ -1163,10 +1328,18 @@ export const WeeklyResumeView: React.FC<WeeklyResumeViewProps> = ({
                                             <span className="font-bold text-slate-900 dark:text-white">
                                               {ts.dayName}, {ts.dateDisplay}
                                             </span>
-                                            <span className="text-[10px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                                            <span
+                                              className="text-[10px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold"
+                                              title={`Waktu Penginputan User: ${ts.submittedFullLabel}`}
+                                            >
                                               {ts.timeWib}
                                             </span>
                                           </div>
+                                          {ts.inputDateISO && !ts.isSameInputDate && (
+                                            <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                                              Diinput: {ts.inputDayName}, {ts.inputDateDisplay}
+                                            </div>
+                                          )}
                                           <div className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-400">
                                             {log.characterValue || '-'}
                                           </div>

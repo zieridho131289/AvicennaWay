@@ -60,6 +60,7 @@ import {
   getStoredTheme,
   getStoredWaGatewayToken,
   recordAppreciationSent,
+  recordBatchRemindersSent,
   recordReminderSent,
   saveAdminSession,
   saveAvicennaValues,
@@ -86,9 +87,10 @@ import {
   ThemeMode,
 } from './types';
 import {
+  formatCurrentHHMM,
   formatIndonesianDateFull,
+  formatLocalDateISO,
   getActiveWorkWeekDates,
-  getTodayDateISO,
   isLogEntryFilled,
   isWorkingDayISO,
   normalizeDateToISO,
@@ -155,6 +157,8 @@ export default function App() {
   const privateTeacherMapRef = useRef<Record<string, { phoneNumber: string; email: string }>>({});
   const registeredAdminsRef = useRef<RegisteredAdmin[]>(registeredAdmins);
   registeredAdminsRef.current = registeredAdmins;
+  const teachersRef = useRef<TeacherStaff[]>(teachers);
+  teachersRef.current = teachers;
   const pendingSubmittedLogsRef = useRef<Record<string, Record<string, DatedDailyLogEntry>>>({});
 
   // Toast feedback
@@ -444,10 +448,33 @@ export default function App() {
   }, []);
 
   const isAdmin = adminSession.isLoggedIn;
-  const todayISO = getTodayDateISO();
+  const [liveNow, setLiveNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const refreshClock = () => setLiveNow(new Date());
+    const timer = window.setInterval(refreshClock, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshClock();
+    };
+    window.addEventListener('focus', refreshClock);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshClock);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  const todayISO = formatLocalDateISO(liveNow);
+  const currentHHMM = formatCurrentHHMM(liveNow);
   const unfilledToday = getTeachersUnfilledOnDate(teachers, todayISO);
   const [autoWaBannerDismissed, setAutoWaBannerDismissed] = useState<boolean>(false);
   const autoDispatchTriggeredRef = useRef<string>('');
+
+  // Reset daily banner dismissal automatically when a new day starts
+  useEffect(() => {
+    setAutoWaBannerDismissed(false);
+  }, [todayISO]);
 
   // Sync website favicon with uploaded school profile logo
   useEffect(() => {
@@ -474,12 +501,9 @@ export default function App() {
       return;
     }
 
-    const now = new Date();
-    const dow = now.getDay();
-    if (dow === 0 || dow === 6) return; // Senin - Jumat
+    if (!isWorkingDayISO(todayISO)) return; // Senin - Jumat
 
-    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    if (hhmm < (settings.dailyReminderTime || '16:00')) return;
+    if (currentHHMM < (settings.dailyReminderTime || '16:00')) return;
 
     const gatewayUrl = (settings.whatsappGatewayUrl || '').trim();
     if (!gatewayUrl) return;
@@ -488,7 +512,7 @@ export default function App() {
     const gatewayToken = getStoredWaGatewayToken();
 
     (async () => {
-      let sentTotal = 0;
+      const sentTeacherIds: string[] = [];
       for (const teacher of unfilledToday) {
         const msg = generateDailyUnfilledReminderMessage(
           teacher,
@@ -505,11 +529,21 @@ export default function App() {
           msg,
           adminWaNumber
         );
-        if (res.success) sentTotal += 1;
+        if (res.success) sentTeacherIds.push(teacher.id);
+      }
+
+      let nextTeachers = teachersRef.current;
+      if (sentTeacherIds.length > 0) {
+        nextTeachers = recordBatchRemindersSent(sentTeacherIds, teachersRef.current);
+        teachersRef.current = nextTeachers;
+        setTeachers(nextTeachers);
+        if (isVerifiedGoogleAdmin(undefined, registeredAdminsRef.current)) {
+          syncAllTeachersCloud(nextTeachers, false).catch((e) => console.warn(e));
+        }
       }
 
       if (settings.autoSendAdminSummary && adminWaNumber) {
-        const summary = generateAdminDailySummaryMessage(teachers, todayISO, settings);
+        const summary = generateAdminDailySummaryMessage(nextTeachers, todayISO, settings);
         await dispatchWhatsAppViaGateway(
           gatewayUrl,
           gatewayToken,
@@ -528,19 +562,39 @@ export default function App() {
       if (isVerifiedGoogleAdmin(undefined, registeredAdminsRef.current)) {
         saveScheduleSettingsCloud(nextSettings).catch((e) => console.warn(e));
       }
+      syncMasterSpreadsheetSnapshot({
+        teachers: nextTeachers,
+        schoolIdentity,
+        avicennaValues,
+        habits,
+        settings: nextSettings,
+        registeredAdmins: registeredAdminsRef.current,
+      });
       showToast(
-        `WA Otomatis Hari Ini terkirim ke ${sentTotal} guru yang belum mengisi${
+        `WA Otomatis Hari Ini terkirim ke ${sentTeacherIds.length} guru yang belum mengisi${
           settings.autoSendAdminSummary && adminWaNumber ? ' & Admin WA!' : '!'
         }`
       );
     })();
-  }, [isAdmin, settings, teachers, todayISO, unfilledToday, adminWaNumber, schoolIdentity.principalName]);
+  }, [
+    isAdmin,
+    settings,
+    teachers,
+    todayISO,
+    currentHHMM,
+    unfilledToday,
+    adminWaNumber,
+    schoolIdentity,
+    avicennaValues,
+    habits,
+  ]);
 
   const handleReminderSent = async (teacherId: string) => {
-    const updated = recordReminderSent(teacherId);
+    const updated = recordReminderSent(teacherId, teachersRef.current);
+    teachersRef.current = updated;
     setTeachers(updated);
     const target = updated.find((t) => t.id === teacherId);
-    if (target && isVerifiedGoogleAdmin(undefined, registeredAdmins)) {
+    if (target && isVerifiedGoogleAdmin(undefined, registeredAdminsRef.current)) {
       saveTeacherCloud(target, false).catch((e) => console.warn(e));
     }
     syncMasterSpreadsheetSnapshot({
@@ -549,16 +603,17 @@ export default function App() {
       avicennaValues,
       habits,
       settings,
-      registeredAdmins,
+      registeredAdmins: registeredAdminsRef.current,
     });
     showToast('Tautan WhatsApp berhasil dibuat & status reminder diperbarui');
   };
 
   const handleAppreciationSent = async (teacherId: string) => {
-    const updated = recordAppreciationSent(teacherId);
+    const updated = recordAppreciationSent(teacherId, teachersRef.current);
+    teachersRef.current = updated;
     setTeachers(updated);
     const target = updated.find((t) => t.id === teacherId);
-    if (target && isVerifiedGoogleAdmin(undefined, registeredAdmins)) {
+    if (target && isVerifiedGoogleAdmin(undefined, registeredAdminsRef.current)) {
       saveTeacherCloud(target, false).catch((e) => console.warn(e));
     }
     syncMasterSpreadsheetSnapshot({
@@ -567,7 +622,7 @@ export default function App() {
       avicennaValues,
       habits,
       settings,
-      registeredAdmins,
+      registeredAdmins: registeredAdminsRef.current,
     });
     showToast('Pesan apresiasi resmi dikirim ke WhatsApp guru');
   };
@@ -1198,6 +1253,7 @@ export default function App() {
             <StatsOverview teachers={teachers} />
             <WeeklyResumeView
               teachers={teachers}
+              settings={settings}
               onOpenAppreciation={(t) => setAppreciationTeacher(t)}
               onOpenPersonalReminder={(t) => setPersonalReminderTeacher(t)}
               onOpenQuickLog={(tId, dayOrDate) => handleOpenQuickLog(tId, dayOrDate)}

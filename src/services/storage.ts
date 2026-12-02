@@ -21,7 +21,7 @@ import {
   ThemeMode,
 } from '../types';
 import {
-  formatLocalDateISO,
+  formatRealClockTimestamp,
   getActiveWorkWeekDates,
   getDayNameIndonesian,
   getTodayDateISO,
@@ -347,8 +347,7 @@ export function submitDailyLog(
 ): TeacherStaff[] {
   const current =
     currentTeachers && currentTeachers.length > 0 ? currentTeachers : getStoredTeachers();
-  const now = new Date();
-  const timeStr = `${formatLocalDateISO(now)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const timeStr = formatRealClockTimestamp(new Date());
   const normalizedSelected = normalizeDateToISO(selectedDateOrDay);
 
   const updated = current.map((t) => {
@@ -382,7 +381,8 @@ export function submitDailyLog(
       const nextDays = { ...t.days };
       if (dayOfWeek) {
         const activeSlot = getActiveWorkWeekDates().find((s) => s.day === dayOfWeek);
-        const currentSlotDate = nextDays[dayOfWeek]?.date || activeSlot?.date || getTodayDateISO();
+        const currentSlotDate =
+          normalizeDateToISO(nextDays[dayOfWeek]?.date) || activeSlot?.date || getTodayDateISO();
         if (targetDate >= currentSlotDate) {
           nextDays[dayOfWeek] = {
             day: dayOfWeek,
@@ -410,15 +410,27 @@ export function submitDailyLog(
   return updated;
 }
 
-export function recordReminderSent(teacherId: string): TeacherStaff[] {
-  const current = getStoredTeachers();
-  const now = new Date();
-  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+export function recordReminderSent(
+  teacherId: string,
+  currentTeachers?: TeacherStaff[]
+): TeacherStaff[] {
+  return recordBatchRemindersSent([teacherId], currentTeachers);
+}
+
+export function recordBatchRemindersSent(
+  teacherIds: string[],
+  currentTeachers?: TeacherStaff[]
+): TeacherStaff[] {
+  const current =
+    currentTeachers && currentTeachers.length > 0 ? currentTeachers : getStoredTeachers();
+  const idSet = new Set(teacherIds);
+  if (idSet.size === 0) return current;
+  const timestampStr = formatRealClockTimestamp(new Date());
   const updated = current.map((t) => {
-    if (t.id === teacherId) {
+    if (idSet.has(t.id)) {
       return {
         ...t,
-        lastReminderSentAt: `Hari ini ${timeStr}`,
+        lastReminderSentAt: timestampStr,
       };
     }
     return t;
@@ -427,15 +439,18 @@ export function recordReminderSent(teacherId: string): TeacherStaff[] {
   return updated;
 }
 
-export function recordAppreciationSent(teacherId: string): TeacherStaff[] {
-  const current = getStoredTeachers();
-  const now = new Date();
-  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+export function recordAppreciationSent(
+  teacherId: string,
+  currentTeachers?: TeacherStaff[]
+): TeacherStaff[] {
+  const current =
+    currentTeachers && currentTeachers.length > 0 ? currentTeachers : getStoredTeachers();
+  const timestampStr = formatRealClockTimestamp(new Date());
   const updated = current.map((t) => {
     if (t.id === teacherId) {
       return {
         ...t,
-        lastAppreciationSentAt: `Hari ini ${timeStr}`,
+        lastAppreciationSentAt: timestampStr,
       };
     }
     return t;
