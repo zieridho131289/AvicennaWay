@@ -68,6 +68,9 @@ export interface ReminderScheduleSettings {
   certificateBodyText?: string;
   autoLockFilledLog?: boolean;
   autoCloseAtCutoff?: boolean;
+  cutoffUnlockUntil?: string;
+  cutoffUnlockDurationMinutes?: number;
+  cutoffUnlockBy?: string;
 }
 
 export type ThemeMode = 'light' | 'dark';

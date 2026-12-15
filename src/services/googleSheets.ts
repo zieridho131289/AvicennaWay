@@ -192,6 +192,9 @@ function buildMasterTabRows(data: FullAppDatabasePayload) {
     ['certificateBodyText', cfg.certificateBodyText || '', 'Kalimat Utama Sertifikat Penghargaan'],
     ['autoLockFilledLog', String(cfg.autoLockFilledLog !== false), 'Matikan otomatis form jika tanggal sudah terisi'],
     ['autoCloseAtCutoff', String(cfg.autoCloseAtCutoff !== false), 'Tutup otomatis pengisian setelah Jumat 17.00 WIB'],
+    ['cutoffUnlockUntil', cfg.cutoffUnlockUntil || '', 'Batas waktu buka kunci sementara oleh Admin (ISO)'],
+    ['cutoffUnlockDurationMinutes', String(cfg.cutoffUnlockDurationMinutes ?? 120), 'Durasi buka kunci sementara (menit)'],
+    ['cutoffUnlockBy', cfg.cutoffUnlockBy || '', 'Admin yang membuka kunci sementara'],
   ];
 
   // 6. Master_Admin (Registered Email Admins & Dummy Admin Accounts)
@@ -544,6 +547,11 @@ function parseMasterSheetRanges(
         sMap.autoCloseAtCutoff !== undefined
           ? sMap.autoCloseAtCutoff.toLowerCase() !== 'false'
           : fallbackData.settings.autoCloseAtCutoff ?? true,
+      cutoffUnlockUntil: sMap.cutoffUnlockUntil ?? fallbackData.settings.cutoffUnlockUntil ?? '',
+      cutoffUnlockDurationMinutes: sMap.cutoffUnlockDurationMinutes
+        ? Number(sMap.cutoffUnlockDurationMinutes) || 120
+        : fallbackData.settings.cutoffUnlockDurationMinutes ?? 120,
+      cutoffUnlockBy: sMap.cutoffUnlockBy ?? fallbackData.settings.cutoffUnlockBy ?? '',
     };
   }
 

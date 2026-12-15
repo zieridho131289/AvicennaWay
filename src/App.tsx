@@ -853,6 +853,58 @@ export default function App() {
     }
   };
 
+  const handleSaveCutoffUnlock = async (durationMinutes: number | null) => {
+    if (!isAdmin) return;
+
+    const isUnlocking = typeof durationMinutes === 'number' && durationMinutes > 0;
+    const clampedMinutes = isUnlocking ? Math.max(1, Math.min(1440, Math.round(durationMinutes))) : 0;
+    const nextSettings: ReminderScheduleSettings = isUnlocking
+      ? {
+          ...settings,
+          cutoffUnlockUntil: new Date(Date.now() + clampedMinutes * 60_000).toISOString(),
+          cutoffUnlockDurationMinutes: clampedMinutes,
+          cutoffUnlockBy: adminSession.adminName || adminSession.adminEmail || 'Admin Utama',
+        }
+      : {
+          ...settings,
+          cutoffUnlockUntil: '',
+          cutoffUnlockDurationMinutes: settings.cutoffUnlockDurationMinutes || 120,
+          cutoffUnlockBy: '',
+        };
+
+    setSettings(nextSettings);
+    saveSettings(nextSettings);
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, registeredAdmins);
+    if (hasCloud) {
+      await saveScheduleSettingsCloud(nextSettings).catch((e) =>
+        console.warn('Firestore cutoff unlock notice:', e)
+      );
+    }
+    const syncedSheet = await syncMasterSpreadsheetSnapshot({
+      teachers,
+      schoolIdentity,
+      avicennaValues,
+      habits,
+      settings: nextSettings,
+      registeredAdmins,
+    });
+
+    if (isUnlocking) {
+      if (!hasCloud && !syncedSheet) {
+        showToast(
+          `Buka kunci ${clampedMinutes} menit disimpan lokal. Login Google SSO agar user di browser lain dapat langsung mengisi.`
+        );
+      } else {
+        showToast(
+          `Buka kunci pengisian disimpan selama ${clampedMinutes} menit! User kini dapat langsung mengisi kembali.`
+        );
+      }
+    } else {
+      showToast('Buka kunci pengisian melewati batas waktu telah dikunci kembali.');
+    }
+  };
+
   const handleSaveSchoolIdentity = async (newIdentity: SchoolIdentity) => {
     setSchoolIdentity(newIdentity);
     saveSchoolIdentity(newIdentity);
@@ -1352,6 +1404,7 @@ export default function App() {
             setQuickLogDate(undefined);
           }}
           onSubmitLog={handleSubmitDailyLog}
+          onSaveCutoffUnlock={handleSaveCutoffUnlock}
           initialTeacherId={quickLogTeacherId}
           initialDate={quickLogDate}
           isAdmin={isAdmin}

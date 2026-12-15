@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Edit3,
+  KeyRound,
   AlertTriangle,
   Award,
   BookOpen,
@@ -9,6 +11,8 @@ import {
   ChevronRight,
   Clock,
   Lock,
+  Save,
+  ShieldCheck,
   Sparkles,
   Unlock,
   X,
@@ -34,6 +38,7 @@ import {
   getTeacherAllLogs,
   getTeacherMonthlyRecap,
   getTodayDateISO,
+  parseLocalDate,
   shiftMonthKey,
 } from '../utils/calendarStats';
 import { getCompletionStats } from '../utils/whatsapp';
@@ -51,6 +56,7 @@ interface DailyLogInputModalProps {
     reflection: string,
     notes?: string
   ) => void;
+  onSaveCutoffUnlock?: (durationMinutes: number | null) => Promise<void> | void;
   initialTeacherId?: string;
   initialDate?: string;
   isAdmin?: boolean;
@@ -66,6 +72,7 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   habits,
   onClose,
   onSubmitLog,
+  onSaveCutoffUnlock,
   initialTeacherId,
   initialDate,
   isAdmin = false,
@@ -104,6 +111,14 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(false);
+  const [cutoffEditOpen, setCutoffEditOpen] = useState<boolean>(false);
+  const [unlockDurationMinutes, setUnlockDurationMinutes] = useState<number>(
+    settings?.cutoffUnlockDurationMinutes && settings.cutoffUnlockDurationMinutes > 0
+      ? settings.cutoffUnlockDurationMinutes
+      : 120
+  );
+  const [isSavingUnlock, setIsSavingUnlock] = useState<boolean>(false);
+  const [unlockFeedback, setUnlockFeedback] = useState<string | null>(null);
   const [liveNow, setLiveNow] = useState<Date>(() => new Date());
 
   useEffect(() => {
@@ -143,15 +158,25 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
   const isDateAlreadyFilled = Boolean(existingDateEntry?.isFilled);
   const todayISO = getTodayDateISO();
 
+  const isSelectedDatePastCutoff = useMemo(() => {
+    if (!selectedDate || settings?.autoCloseAtCutoff === false) return false;
+    const slots = getActiveWorkWeekDates(parseLocalDate(selectedDate));
+    const fridayISO = slots[slots.length - 1]?.date || selectedDate;
+    const [fy, fm, fd] = fridayISO.split('-').map(Number);
+    const fridayCutoff = new Date(fy, (fm || 1) - 1, fd || 1, 17, 0, 0, 0);
+    return liveNow.getTime() > fridayCutoff.getTime();
+  }, [selectedDate, settings?.autoCloseAtCutoff, liveNow]);
+
   const lockStatus = useMemo(
     () =>
       getSubmissionLockStatus(
         selectedDate,
         isDateAlreadyFilled,
         settings,
-        isAdmin && adminUnlocked
+        isAdmin && adminUnlocked,
+        liveNow
       ),
-    [selectedDate, isDateAlreadyFilled, settings, isAdmin, adminUnlocked]
+    [selectedDate, isDateAlreadyFilled, settings, isAdmin, adminUnlocked, liveNow]
   );
 
   const existingTimestamp = useMemo(
@@ -159,10 +184,56 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
     [existingDateEntry?.filledAt, selectedDate]
   );
 
-  // Reset admin unlock when switching teacher or date
+  // Reset local admin unlock when switching teacher or date (saved 120-minute cutoff unlock remains active)
   useEffect(() => {
     setAdminUnlocked(false);
+    setCutoffEditOpen(false);
+    setUnlockFeedback(null);
   }, [selectedTeacherId, selectedDate]);
+
+  const handleAdminTempUnlock = () => {
+    if (!isAdmin) return;
+    setAdminUnlocked(true);
+    setUnlockFeedback(
+      'Form terbuka sementara untuk Admin. Klik "Simpan Buka Kunci (120 Menit)" agar user dapat langsung mengisi kembali.'
+    );
+  };
+
+  const handleAdminOpenCutoffEdit = () => {
+    if (!isAdmin) return;
+    setAdminUnlocked(true);
+    setCutoffEditOpen((prev) => !prev);
+  };
+
+  const handleSaveTimedCutoffUnlock = async () => {
+    if (!isAdmin || !onSaveCutoffUnlock) return;
+    const safeMinutes = Math.max(5, Math.min(10080, Math.round(Number(unlockDurationMinutes) || 120)));
+    setUnlockDurationMinutes(safeMinutes);
+    setIsSavingUnlock(true);
+    try {
+      await onSaveCutoffUnlock(safeMinutes);
+      setAdminUnlocked(false);
+      setCutoffEditOpen(false);
+      setUnlockFeedback(
+        `Buka kunci selama ${safeMinutes} menit berhasil disimpan! Seluruh user sekarang dapat langsung mengisi Daily Log.`
+      );
+    } finally {
+      setIsSavingUnlock(false);
+    }
+  };
+
+  const handleReLockCutoff = async () => {
+    if (!isAdmin || !onSaveCutoffUnlock) return;
+    setIsSavingUnlock(true);
+    try {
+      await onSaveCutoffUnlock(null);
+      setAdminUnlocked(false);
+      setCutoffEditOpen(false);
+      setUnlockFeedback('Pengisian melewati batas waktu telah dikunci kembali oleh Admin.');
+    } finally {
+      setIsSavingUnlock(false);
+    }
+  };
 
   // Sync existing entry values when teacher or selected date changes
   useEffect(() => {
@@ -459,33 +530,61 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
               </div>
             </div>
 
-            {/* Auto-Lock / Filled Status Banner */}
-            {(lockStatus.isLocked || isDateAlreadyFilled || lockStatus.lockReasonType === 'admin_unlocked') && (
+            {/* Auto-Lock / Filled / Cutoff / Timed Unlock Status Banner */}
+            {(lockStatus.isLocked ||
+              isDateAlreadyFilled ||
+              lockStatus.lockReasonType === 'admin_unlocked' ||
+              lockStatus.lockReasonType === 'cutoff_unlocked') && (
               <div
-                className={`rounded-xl border p-3 text-xs space-y-2 ${
+                className={`rounded-xl border p-3.5 text-xs space-y-2.5 ${
                   lockStatus.isLocked
                     ? lockStatus.lockReasonType === 'filled'
                       ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-950 dark:text-emerald-100'
                       : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-100'
+                    : lockStatus.lockReasonType === 'cutoff_unlocked'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-100'
                     : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100'
                 }`}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                   <div className="flex items-start gap-2">
                     {lockStatus.isLocked ? (
-                      <Lock className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                      <Lock
+                        className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          lockStatus.lockReasonType === 'filled'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      />
+                    ) : lockStatus.lockReasonType === 'cutoff_unlocked' ? (
+                      <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
                     ) : lockStatus.lockReasonType === 'admin_unlocked' ? (
                       <Unlock className="w-4 h-4 mt-0.5 shrink-0 text-amber-700 dark:text-amber-400" />
                     ) : (
                       <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700 dark:text-amber-400" />
                     )}
-                    <div>
-                      <div className="font-bold">{lockStatus.title}</div>
-                      <p className="text-[11px] opacity-90 mt-0.5">{lockStatus.description}</p>
+                    <div className="space-y-1">
+                      <div className="font-bold flex items-center gap-2 flex-wrap">
+                        <span>{lockStatus.title}</span>
+                        {lockStatus.lockReasonType === 'cutoff_unlocked' &&
+                          lockStatus.unlockRemainingLabel && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/70 border border-emerald-300 dark:border-emerald-700 text-[10px] font-mono font-bold text-emerald-900 dark:text-emerald-200 tabular-nums">
+                              <Clock className="w-3 h-3" />
+                              <span>Sisa {lockStatus.unlockRemainingLabel}</span>
+                            </span>
+                          )}
+                      </div>
+                      <p className="text-[11px] opacity-90">{lockStatus.description}</p>
+                      {!isAdmin && lockStatus.lockReasonType === 'cutoff' && (
+                        <p className="text-[10px] font-semibold text-rose-700 dark:text-rose-300">
+                          Fitur Buka Kunci &amp; Edit hanya dapat diakses oleh Admin Utama yang sudah login.
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  {isAdmin && (
+                  {/* Admin-only controls for already-filled date */}
+                  {isAdmin && isDateAlreadyFilled && (
                     <button
                       type="button"
                       onClick={() => setAdminUnlocked((u) => !u)}
@@ -509,6 +608,121 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
                     </button>
                   )}
                 </div>
+
+                {/* Admin-only Action Suite for Cutoff Lock (Buka Kunci, Edit, Simpan Buka Kunci 120 Menit) */}
+                {isAdmin && isSelectedDatePastCutoff && !isDateAlreadyFilled && (
+                  <div className="pt-2.5 border-t border-current/15 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider opacity-80 flex items-center gap-1">
+                        <KeyRound className="w-3 h-3" />
+                        <span>Kontrol Admin Utama (Akses Pengisian Terlewati):</span>
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {lockStatus.lockReasonType === 'cutoff' && (
+                          <button
+                            type="button"
+                            onClick={handleAdminTempUnlock}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/50 transition-colors"
+                          >
+                            <Unlock className="w-3.5 h-3.5" />
+                            <span>Buka Kunci</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleAdminOpenCutoffEdit}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${
+                            cutoffEditOpen
+                              ? 'bg-amber-600 text-white border-amber-600'
+                              : 'bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/50'
+                          }`}
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isSavingUnlock}
+                          onClick={handleSaveTimedCutoffUnlock}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white shadow-xs transition-colors"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>
+                            {isSavingUnlock
+                              ? 'Menyimpan...'
+                              : `Simpan Buka Kunci (${unlockDurationMinutes} Menit)`}
+                          </span>
+                        </button>
+
+                        {(lockStatus.lockReasonType === 'cutoff_unlocked' ||
+                          lockStatus.lockReasonType === 'admin_unlocked') && (
+                          <button
+                            type="button"
+                            disabled={isSavingUnlock}
+                            onClick={handleReLockCutoff}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Kunci Kembali</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Inline Edit Duration Panel */}
+                    {cutoffEditOpen && (
+                      <div className="p-2.5 rounded-lg bg-white/90 dark:bg-slate-900 border border-amber-300/80 dark:border-slate-700 space-y-2 text-[11px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            Atur Durasi Buka Kunci untuk User (Default 120 Menit):
+                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {[60, 120, 180, 240].map((mins) => (
+                              <button
+                                key={mins}
+                                type="button"
+                                onClick={() => setUnlockDurationMinutes(mins)}
+                                className={`px-2 py-1 rounded border font-mono text-[10px] font-bold transition-colors ${
+                                  unlockDurationMinutes === mins
+                                    ? 'bg-emerald-700 text-white border-emerald-700'
+                                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                }`}
+                              >
+                                {mins}m
+                              </button>
+                            ))}
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                min={5}
+                                max={10080}
+                                value={unlockDurationMinutes}
+                                onChange={(e) =>
+                                  setUnlockDurationMinutes(Math.max(5, Number(e.target.value) || 120))
+                                }
+                                className="w-16 px-2 py-1 text-[11px] font-mono border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                              />
+                              <span className="text-slate-500 dark:text-slate-400">menit</span>
+                            </div>
+                          </div>
+                        </div>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Anda juga dapat langsung mengedit pilihan nilai karakter &amp; refleksi di bawah, atau klik{' '}
+                          <strong>Simpan Buka Kunci ({unlockDurationMinutes} Menit)</strong> agar seluruh user dapat langsung mengisi sendiri.
+                        </p>
+                      </div>
+                    )}
+
+                    {unlockFeedback && (
+                      <div className="text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300">
+                        {unlockFeedback}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {isDateAlreadyFilled && (
                   <div className="pt-2 border-t border-current/15 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">

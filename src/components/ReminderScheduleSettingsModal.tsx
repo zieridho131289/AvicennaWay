@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Clock,
@@ -11,11 +11,16 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Unlock,
   X,
 } from 'lucide-react';
 import { ReminderScheduleSettings, TeacherStaff } from '../types';
 import { getStoredWaGatewayToken, saveWaGatewayToken } from '../services/storage';
-import { formatIndonesianDateFull, getTodayDateISO } from '../utils/calendarStats';
+import {
+  formatIndonesianDateFull,
+  getCutoffUnlockCountdown,
+  getTodayDateISO,
+} from '../utils/calendarStats';
 import {
   createWhatsAppUrl,
   DEFAULT_CERTIFICATE_BODY,
@@ -51,6 +56,9 @@ export const ReminderScheduleSettingsModal: React.FC<
       settings.autoLockFilledLog !== undefined ? settings.autoLockFilledLog : true,
     autoCloseAtCutoff:
       settings.autoCloseAtCutoff !== undefined ? settings.autoCloseAtCutoff : true,
+    cutoffUnlockUntil: settings.cutoffUnlockUntil || '',
+    cutoffUnlockDurationMinutes: settings.cutoffUnlockDurationMinutes || 120,
+    cutoffUnlockBy: settings.cutoffUnlockBy || '',
     whatsappGatewayUrl: settings.whatsappGatewayUrl || '',
     waReminderTemplate: settings.waReminderTemplate || DEFAULT_WA_REMINDER_TEMPLATE,
     waDailyReminderTemplate:
@@ -64,6 +72,20 @@ export const ReminderScheduleSettingsModal: React.FC<
   const [isSaved, setIsSaved] = useState(false);
   const [simulationTriggered, setSimulationTriggered] = useState(false);
   const [adminTestStatus, setAdminTestStatus] = useState<string | null>(null);
+  const [liveNow, setLiveNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    if (!form.cutoffUnlockUntil) return;
+    const timer = window.setInterval(() => {
+      setLiveNow(new Date());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [form.cutoffUnlockUntil]);
+
+  const cutoffCountdown = useMemo(
+    () => getCutoffUnlockCountdown(form.cutoffUnlockUntil, liveNow),
+    [form.cutoffUnlockUntil, liveNow]
+  );
 
   const todayISO = getTodayDateISO();
   const todayLabel = formatIndonesianDateFull(todayISO);
@@ -191,26 +213,82 @@ export const ReminderScheduleSettingsModal: React.FC<
                 </label>
               </div>
 
-              <div className="flex items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-slate-700 rounded-lg p-3">
-                <div>
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white">
-                    Tutup Otomatis Setelah Batas Jumat 17.00 WIB
+              <div className="bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-slate-700 rounded-lg p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      Tutup Otomatis Setelah Batas Jumat 17.00 WIB
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Pekan yang sudah melewati Jumat pukul 17.00 WIB otomatis ditutup pengisiannya untuk user biasa
+                    </div>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Pekan yang sudah melewati Jumat pukul 17.00 WIB otomatis ditutup pengisiannya untuk user biasa
-                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={form.autoCloseAtCutoff !== false}
+                      onChange={(e) =>
+                        setForm({ ...form, autoCloseAtCutoff: e.target.checked })
+                      }
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                  </label>
                 </div>
-                <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={form.autoCloseAtCutoff !== false}
-                    onChange={(e) =>
-                      setForm({ ...form, autoCloseAtCutoff: e.target.checked })
-                    }
-                    className="sr-only peer"
-                  />
-                  <div className="w-9 h-5 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
-                </label>
+
+                {form.autoCloseAtCutoff !== false && (
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="text-[11px]">
+                      {cutoffCountdown.isActive ? (
+                        <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
+                          <Unlock className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            Buka Kunci Aktif (s/d {cutoffCountdown.untilTimeLabel} WIB · Sisa{' '}
+                            <span className="font-mono">{cutoffCountdown.remainingLabel}</span>)
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 dark:text-slate-400">
+                          Akses susulan melewati batas waktu saat ini terkunci untuk user.
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {cutoffCountdown.isActive ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              cutoffUnlockUntil: '',
+                              cutoffUnlockBy: '',
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition-colors"
+                        >
+                          <Lock className="w-3 h-3" />
+                          <span>Kunci Kembali</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              cutoffUnlockUntil: new Date(Date.now() + 120 * 60_000).toISOString(),
+                              cutoffUnlockDurationMinutes: 120,
+                              cutoffUnlockBy: 'Admin Utama',
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors"
+                        >
+                          <Unlock className="w-3 h-3" />
+                          <span>Buka Kunci 120 Menit</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

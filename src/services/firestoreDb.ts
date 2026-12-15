@@ -215,6 +215,12 @@ export async function saveScheduleSettingsCloud(settings: ReminderScheduleSettin
         settings.autoLockFilledLog !== undefined ? Boolean(settings.autoLockFilledLog) : true,
       autoCloseAtCutoff:
         settings.autoCloseAtCutoff !== undefined ? Boolean(settings.autoCloseAtCutoff) : true,
+      cutoffUnlockUntil: String(settings.cutoffUnlockUntil ?? '').slice(0, 60),
+      cutoffUnlockDurationMinutes: Math.max(
+        0,
+        Math.min(10080, Number(settings.cutoffUnlockDurationMinutes ?? 120) || 120)
+      ),
+      cutoffUnlockBy: String(settings.cutoffUnlockBy ?? '').slice(0, 150),
       updatedAt: new Date().toISOString(),
     };
     await setDoc(doc(db, 'app_config', 'schedule_settings'), payload);
@@ -595,6 +601,12 @@ export function subscribeToPublicCloudData(callbacks: CloudSubscriptionsCallback
               data.autoCloseAtCutoff !== undefined
                 ? Boolean(data.autoCloseAtCutoff)
                 : INITIAL_SCHEDULE_SETTINGS.autoCloseAtCutoff,
+            cutoffUnlockUntil: typeof data.cutoffUnlockUntil === 'string' ? data.cutoffUnlockUntil : '',
+            cutoffUnlockDurationMinutes:
+              typeof data.cutoffUnlockDurationMinutes === 'number'
+                ? data.cutoffUnlockDurationMinutes
+                : INITIAL_SCHEDULE_SETTINGS.cutoffUnlockDurationMinutes ?? 120,
+            cutoffUnlockBy: typeof data.cutoffUnlockBy === 'string' ? data.cutoffUnlockBy : '',
           });
         }
       },

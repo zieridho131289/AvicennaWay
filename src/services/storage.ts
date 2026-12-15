@@ -299,6 +299,12 @@ export function getStoredSettings(): ReminderScheduleSettings {
         parsed.autoCloseAtCutoff !== undefined
           ? Boolean(parsed.autoCloseAtCutoff)
           : INITIAL_SCHEDULE_SETTINGS.autoCloseAtCutoff,
+      cutoffUnlockUntil: typeof parsed.cutoffUnlockUntil === 'string' ? parsed.cutoffUnlockUntil : '',
+      cutoffUnlockDurationMinutes:
+        typeof parsed.cutoffUnlockDurationMinutes === 'number' && parsed.cutoffUnlockDurationMinutes > 0
+          ? parsed.cutoffUnlockDurationMinutes
+          : 120,
+      cutoffUnlockBy: typeof parsed.cutoffUnlockBy === 'string' ? parsed.cutoffUnlockBy : '',
     };
   } catch (e) {
     return INITIAL_SCHEDULE_SETTINGS;

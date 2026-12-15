@@ -658,32 +658,100 @@ export function getTeacherWeekCompletionStats(
 
 export interface SubmissionLockStatus {
   isLocked: boolean;
-  lockReasonType: 'open' | 'filled' | 'cutoff' | 'admin_unlocked';
+  lockReasonType: 'open' | 'filled' | 'cutoff' | 'admin_unlocked' | 'cutoff_unlocked';
   title: string;
   description: string;
+  unlockRemainingMinutes?: number;
+  unlockRemainingLabel?: string;
+  unlockUntilTimeLabel?: string;
+  unlockBy?: string;
+}
+
+export function getCutoffUnlockCountdown(
+  cutoffUnlockUntil?: string,
+  nowDate: Date = new Date()
+): {
+  isActive: boolean;
+  remainingSeconds: number;
+  remainingMinutes: number;
+  remainingLabel: string;
+  untilTimeLabel: string;
+} {
+  const raw = (cutoffUnlockUntil || '').trim();
+  if (!raw) {
+    return {
+      isActive: false,
+      remainingSeconds: 0,
+      remainingMinutes: 0,
+      remainingLabel: '0 menit',
+      untilTimeLabel: '',
+    };
+  }
+  const untilMs = Date.parse(raw);
+  if (Number.isNaN(untilMs)) {
+    return {
+      isActive: false,
+      remainingSeconds: 0,
+      remainingMinutes: 0,
+      remainingLabel: '0 menit',
+      untilTimeLabel: '',
+    };
+  }
+  const diffMs = untilMs - nowDate.getTime();
+  if (diffMs <= 0) {
+    return {
+      isActive: false,
+      remainingSeconds: 0,
+      remainingMinutes: 0,
+      remainingLabel: '0 menit',
+      untilTimeLabel: '',
+    };
+  }
+  const remainingSeconds = Math.ceil(diffMs / 1000);
+  const mins = Math.floor(remainingSeconds / 60);
+  const secs = remainingSeconds % 60;
+  const remainingLabel = `${mins} mnt ${String(secs).padStart(2, '0')} dtk`;
+  const untilDt = new Date(untilMs);
+  const untilTimeLabel = `${String(untilDt.getHours()).padStart(2, '0')}:${String(
+    untilDt.getMinutes()
+  ).padStart(2, '0')} WIB`;
+
+  return {
+    isActive: true,
+    remainingSeconds,
+    remainingMinutes: Math.max(1, Math.ceil(diffMs / 60000)),
+    remainingLabel,
+    untilTimeLabel,
+  };
 }
 
 /**
  * Determines whether Daily Log Avicenna Way & 7 Habits should be automatically locked/shut off
- * for the given teacher + date.
+ * for the given teacher + date, respecting Admin's saved timed cutoff unlock (e.g. 120 minutes).
  */
 export function getSubmissionLockStatus(
   selectedDate: string,
   isDateAlreadyFilled: boolean,
-  settings?: { autoLockFilledLog?: boolean; autoCloseAtCutoff?: boolean },
-  adminUnlocked: boolean = false
+  settings?: {
+    autoLockFilledLog?: boolean;
+    autoCloseAtCutoff?: boolean;
+    cutoffUnlockUntil?: string;
+    cutoffUnlockDurationMinutes?: number;
+    cutoffUnlockBy?: string;
+  },
+  adminUnlocked: boolean = false,
+  nowDate: Date = new Date()
 ): SubmissionLockStatus {
-  if (adminUnlocked) {
-    return {
-      isLocked: false,
-      lockReasonType: 'admin_unlocked',
-      title: 'Mode Edit Admin Aktif',
-      description: 'Kunci pengisian dibuka sementara oleh Admin Utama untuk pembaruan data.',
-    };
-  }
-
   const autoLockFilled = settings?.autoLockFilledLog !== false;
   if (isDateAlreadyFilled && autoLockFilled) {
+    if (adminUnlocked) {
+      return {
+        isLocked: false,
+        lockReasonType: 'admin_unlocked',
+        title: 'Mode Edit Admin Aktif',
+        description: 'Kunci pengisian dibuka sementara oleh Admin Utama untuk pembaruan data.',
+      };
+    }
     return {
       isLocked: true,
       lockReasonType: 'filled',
@@ -700,12 +768,42 @@ export function getSubmissionLockStatus(
     const fridayISO = slots[slots.length - 1]?.date || normalized;
     const [fy, fm, fd] = fridayISO.split('-').map(Number);
     const fridayCutoff = new Date(fy, (fm || 1) - 1, fd || 1, 17, 0, 0, 0);
-    if (new Date().getTime() > fridayCutoff.getTime()) {
+    if (nowDate.getTime() > fridayCutoff.getTime()) {
+      const unlockCountdown = getCutoffUnlockCountdown(settings?.cutoffUnlockUntil, nowDate);
+      if (unlockCountdown.isActive) {
+        return {
+          isLocked: false,
+          lockReasonType: 'cutoff_unlocked',
+          title: 'Buka Kunci Aktif — User Dapat Langsung Mengisi Kembali',
+          description: `Admin telah membuka kunci pengisian yang melewati batas Jumat 17.00 WIB (${formatIndonesianDateFull(
+            fridayISO
+          )}). Seluruh user dapat langsung mengisi hingga pukul ${
+            unlockCountdown.untilTimeLabel
+          } (sisa ${unlockCountdown.remainingLabel}).`,
+          unlockRemainingMinutes: unlockCountdown.remainingMinutes,
+          unlockRemainingLabel: unlockCountdown.remainingLabel,
+          unlockUntilTimeLabel: unlockCountdown.untilTimeLabel,
+          unlockBy: settings?.cutoffUnlockBy || 'Admin Utama',
+        };
+      }
+
+      if (adminUnlocked) {
+        return {
+          isLocked: false,
+          lockReasonType: 'admin_unlocked',
+          title: 'Mode Buka Kunci & Edit (Admin)',
+          description:
+            'Kunci pengisian dibuka untuk Admin. Klik "Simpan Buka Kunci (120 Menit)" agar seluruh user dapat langsung mengisi kembali Daily Log yang melewati batas waktu.',
+        };
+      }
+
       return {
         isLocked: true,
         lockReasonType: 'cutoff',
         title: 'Pengisian Ditutup Otomatis (Melewati Batas Jumat 17.00 WIB)',
-        description: `Batas akhir pengisian pekan tersebut (${formatIndonesianDateFull(fridayISO)} pukul 17.00 WIB) telah terlewati. Hubungi Admin Utama jika perlu membuka kunci pengisian.`,
+        description: `Batas akhir pengisian pekan tersebut (${formatIndonesianDateFull(
+          fridayISO
+        )} pukul 17.00 WIB) telah terlewati. Hanya Admin Utama yang dapat membuka kunci agar user dapat mengisi kembali.`,
       };
     }
   }
