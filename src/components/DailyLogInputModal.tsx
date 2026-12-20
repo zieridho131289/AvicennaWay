@@ -118,6 +118,8 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
       : 120
   );
   const [isSavingUnlock, setIsSavingUnlock] = useState<boolean>(false);
+  const [showAllValues, setShowAllValues] = useState<boolean>(false);
+  const [showAllHabits, setShowAllHabits] = useState<boolean>(false);
   const [unlockFeedback, setUnlockFeedback] = useState<string | null>(null);
   const [liveNow, setLiveNow] = useState<Date>(() => new Date());
 
@@ -747,10 +749,19 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
           </div>
 
           {/* Core Value Selection (Nilai Utama Avicenna Way) */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Nilai Utama Avicenna Way:
-            </label>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Nilai Utama Avicenna Way:
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowAllValues((prev) => !prev)}
+                className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+              >
+                {showAllValues ? 'Tutup Daftar Lengkap' : `Baca Semua (${avicennaValues.length})`}
+              </button>
+            </div>
             <select
               value={selectedCoreValue}
               onChange={(e) => setSelectedCoreValue(e.target.value)}
@@ -759,20 +770,78 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
             >
               {avicennaValues.map((val) => (
                 <option key={val.id} value={val.name}>
-                  {val.name} - {val.description.slice(0, 48)}...
+                  {val.name}
                 </option>
               ))}
             </select>
+
+            {/* Full readable text for the currently selected Avicenna Way value */}
+            {(() => {
+              const activeVal = avicennaValues.find((v) => v.name === selectedCoreValue);
+              if (!activeVal) return null;
+              return (
+                <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/60 space-y-1">
+                  <div className="text-xs font-bold text-emerald-950 dark:text-emerald-200 whitespace-pre-line break-words leading-snug">
+                    {activeVal.name}
+                  </div>
+                  {activeVal.description && (
+                    <p className="text-xs text-emerald-900/90 dark:text-emerald-100/90 whitespace-pre-line break-words leading-relaxed">
+                      {activeVal.description}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Expandable full list of all Avicenna Way values */}
+            {showAllValues && (
+              <div className="max-h-56 overflow-y-auto space-y-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                {avicennaValues.map((val, idx) => {
+                  const isPicked = val.name === selectedCoreValue;
+                  return (
+                    <button
+                      key={val.id}
+                      type="button"
+                      disabled={lockStatus.isLocked || isSuccess}
+                      onClick={() => {
+                        setSelectedCoreValue(val.name);
+                        setShowAllValues(false);
+                      }}
+                      className={`w-full text-left p-2.5 rounded-lg border transition-all disabled:cursor-not-allowed ${
+                        isPicked
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 ring-1 ring-emerald-500/30'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                      }`}
+                    >
+                      <div className="text-xs font-bold text-slate-900 dark:text-white whitespace-pre-line break-words">
+                        {idx + 1}. {val.name}
+                      </div>
+                      {val.description && (
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 whitespace-pre-line break-words leading-relaxed">
+                          {val.description}
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* 7 Habits Selection (Nilai 7 Habits) */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-              <span>Nilai 7 Habits (Covey Framework):</span>
-              <span className="text-[10px] text-amber-700 dark:text-amber-400 font-normal">
-                7 Habits Logbook
-              </span>
-            </label>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Nilai 7 Habits (Covey Framework):
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowAllHabits((prev) => !prev)}
+                className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+              >
+                {showAllHabits ? 'Tutup Daftar Lengkap' : `Baca Semua (${habits.length})`}
+              </button>
+            </div>
             <select
               value={selectedHabit}
               onChange={(e) => setSelectedHabit(e.target.value)}
@@ -781,10 +850,62 @@ export const DailyLogInputModal: React.FC<DailyLogInputModalProps> = ({
             >
               {habits.map((habit) => (
                 <option key={habit.id} value={habit.name}>
-                  {habit.name} - {habit.description.slice(0, 45)}...
+                  {habit.name}
                 </option>
               ))}
             </select>
+
+            {/* Full readable text for the currently selected Habit */}
+            {(() => {
+              const activeHabit = habits.find((h) => h.name === selectedHabit);
+              if (!activeHabit) return null;
+              return (
+                <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 space-y-1">
+                  <div className="text-xs font-bold text-amber-950 dark:text-amber-200 whitespace-pre-line break-words leading-snug">
+                    {activeHabit.name}
+                  </div>
+                  {activeHabit.description && (
+                    <p className="text-xs text-amber-900/90 dark:text-amber-100/90 whitespace-pre-line break-words leading-relaxed">
+                      {activeHabit.description}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Expandable full list of all 7 Habits */}
+            {showAllHabits && (
+              <div className="max-h-56 overflow-y-auto space-y-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                {habits.map((habit, idx) => {
+                  const isPicked = habit.name === selectedHabit;
+                  return (
+                    <button
+                      key={habit.id}
+                      type="button"
+                      disabled={lockStatus.isLocked || isSuccess}
+                      onClick={() => {
+                        setSelectedHabit(habit.name);
+                        setShowAllHabits(false);
+                      }}
+                      className={`w-full text-left p-2.5 rounded-lg border transition-all disabled:cursor-not-allowed ${
+                        isPicked
+                          ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-500 ring-1 ring-amber-500/30'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-amber-400'
+                      }`}
+                    >
+                      <div className="text-xs font-bold text-slate-900 dark:text-white whitespace-pre-line break-words">
+                        {habit.habitNumber || idx + 1}. {habit.name}
+                      </div>
+                      {habit.description && (
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 whitespace-pre-line break-words leading-relaxed">
+                          {habit.description}
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Reflection */}

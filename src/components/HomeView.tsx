@@ -198,118 +198,184 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {/* 2-Column Split: Panduan Pengisian Guru & Nilai Karakter */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: Alur Praktis Pengisian Guru */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                Alur Praktis Pengisian bagi Guru
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Langkah cepat menyelesaikan Daily Log Avicenna Way setiap hari
+      {/* Panduan Praktis Pengisian Guru */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+              Alur Praktis Pengisian bagi Guru
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Langkah cepat menyelesaikan Daily Log Avicenna Way setiap hari
+            </p>
+          </div>
+          <BookOpen className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/70">
+            <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+              1
+            </div>
+            <div className="text-xs space-y-0.5">
+              <div className="font-bold text-slate-900 dark:text-slate-100">Buka Menu &ldquo;Isi Logbook&rdquo;</div>
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                Pilih nama Anda, tentukan hari/tanggal yang ingin diisi pada kalender (Senin s/d Jumat).
               </p>
             </div>
-            <BookOpen className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
           </div>
 
-          <div className="space-y-3">
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/70">
-              <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                1
-              </div>
-              <div className="text-xs space-y-0.5">
-                <div className="font-bold text-slate-900 dark:text-slate-100">Buka Menu &ldquo;Isi Logbook&rdquo;</div>
-                <p className="text-slate-600 dark:text-slate-300">
-                  Pilih nama Anda, tentukan hari yang ingin diisi (Senin s/d Jumat).
-                </p>
-              </div>
+          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/70">
+            <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+              2
             </div>
-
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/70">
-              <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                2
-              </div>
-              <div className="text-xs space-y-0.5">
-                <div className="font-bold text-slate-900 dark:text-slate-100">Pilih Nilai Karakter &amp; 7 Habits</div>
-                <p className="text-slate-600 dark:text-slate-300">
-                  Tentukan nilai karakter utama Avicenna Way dan pembiasaan 7 Habits yang relevan hari ini.
-                </p>
-              </div>
+            <div className="text-xs space-y-0.5">
+              <div className="font-bold text-slate-900 dark:text-slate-100">Pilih Nilai Karakter &amp; 7 Habits</div>
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                Tentukan nilai karakter utama Avicenna Way dan pembiasaan 7 Habits yang relevan hari ini.
+              </p>
             </div>
+          </div>
 
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/70">
-              <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                3
-              </div>
-              <div className="text-xs space-y-0.5">
-                <div className="font-bold text-slate-900 dark:text-slate-100">Tuliskan Refleksi Aksi Nyata</div>
-                <p className="text-slate-600 dark:text-slate-300">
-                  Ceritakan singkat capaian, tantangan, atau keteladanan yang diterapkan di kelas bersama murid.
-                </p>
-              </div>
+          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/70">
+            <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+              3
             </div>
+            <div className="text-xs space-y-0.5">
+              <div className="font-bold text-slate-900 dark:text-slate-100">Tuliskan Refleksi Aksi Nyata</div>
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                Ceritakan singkat capaian, tantangan, atau keteladanan yang diterapkan di kelas bersama murid.
+              </p>
+            </div>
+          </div>
 
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60">
-              <div className="w-6 h-6 rounded-lg bg-emerald-700 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                ★
-              </div>
-              <div className="text-xs space-y-0.5">
-                <div className="font-bold text-emerald-950 dark:text-emerald-200">Raih Apresiasi 100% di Akhir Pekan</div>
-                <p className="text-emerald-800 dark:text-emerald-300/90">
-                  Jika 5 hari terisi penuh, Piagam Bintang Avicenna Way dan video selebrasi otomatis diterbitkan!
-                </p>
-              </div>
+          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60">
+            <div className="w-6 h-6 rounded-lg bg-emerald-700 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+              ★
+            </div>
+            <div className="text-xs space-y-0.5">
+              <div className="font-bold text-emerald-950 dark:text-emerald-200">Raih Apresiasi 100% di Akhir Pekan</div>
+              <p className="text-emerald-800 dark:text-emerald-300/90 leading-relaxed">
+                Jika 5 hari terisi penuh, Piagam Bintang Avicenna Way dan video selebrasi otomatis diterbitkan!
+              </p>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Right Column: Inti 7 Karakter Avicenna & 7 Habits */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                Pilar Nilai Avicenna Way &amp; 7 Habits
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Landasan keteladanan pendidik di {schoolIdentity.name}
-              </p>
+      {/* Full Unabridged Pilar Nilai Avicenna Way & 7 Habits */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
+              <Compass className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Pilar Nilai Avicenna Way &amp; 7 Habits</span>
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Landasan keteladanan pendidik di {schoolIdentity.name} — ditampilkan lengkap agar seluruh kandungan nilai dapat dibaca dan dipahami
+            </p>
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => onNavigateTab('values')}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 self-start sm:self-auto shrink-0 transition-colors"
+            >
+              <span>Kelola Nilai</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Sub-column 1: ALL Avicenna Way Values */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Nilai Utama Avicenna Way ({avicennaValues.length})</span>
+              </h3>
             </div>
-            <Compass className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          </div>
 
-          <div className="space-y-2">
-            {avicennaValues.slice(0, 4).map((val) => (
-              <div
-                key={val.id}
-                className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/50 dark:border-slate-700/60 flex items-center justify-between text-xs"
-              >
-                <div className="space-y-0.5">
-                  <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                    <span>{val.name}</span>
+            <div className="space-y-2.5">
+              {avicennaValues.map((val, idx) => {
+                const colorMap: Record<string, string> = {
+                  emerald: 'border-l-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/25',
+                  blue: 'border-l-blue-500 bg-blue-50/40 dark:bg-blue-950/25',
+                  amber: 'border-l-amber-500 bg-amber-50/40 dark:bg-amber-950/25',
+                  teal: 'border-l-teal-500 bg-teal-50/40 dark:bg-teal-950/25',
+                  indigo: 'border-l-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/25',
+                  rose: 'border-l-rose-500 bg-rose-50/40 dark:bg-rose-950/25',
+                };
+                const accent = colorMap[val.color] || 'border-l-emerald-500 bg-slate-50/80 dark:bg-slate-800/60';
+
+                return (
+                  <div
+                    key={val.id}
+                    className={`p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-700/70 border-l-4 ${accent} space-y-1`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 mt-0.5 shrink-0">
+                        {idx + 1}.
+                      </span>
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="text-xs font-bold text-slate-900 dark:text-slate-100 whitespace-pre-line break-words leading-snug">
+                          {val.name}
+                        </div>
+                        {val.description && (
+                          <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line break-words leading-relaxed">
+                            {val.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                    {val.description}
-                  </p>
-                </div>
-              </div>
-            ))}
+                );
+              })}
+              {avicennaValues.length === 0 && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+                  Belum ada nilai utama Avicenna Way yang ditambahkan.
+                </p>
+              )}
+            </div>
           </div>
 
-          <div className="pt-2 flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              Dilengkapi dengan {habits.length} pembiasaan The 7 Habits
-            </span>
-            {isAdmin ? (
-              <button
-                onClick={() => onNavigateTab('values')}
-                className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1"
-              >
-                <span>Kelola Nilai</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            ) : null}
+          {/* Sub-column 2: ALL 7 Habits */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                <Award className="w-3.5 h-3.5" />
+                <span>Pembiasaan The 7 Habits ({habits.length})</span>
+              </h3>
+            </div>
+
+            <div className="space-y-2.5">
+              {habits.map((habit, idx) => (
+                <div
+                  key={habit.id}
+                  className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex items-start gap-3"
+                >
+                  <span className="w-6 h-6 rounded-lg bg-amber-100 dark:bg-amber-950/70 border border-amber-200/80 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-[11px] font-bold font-mono flex items-center justify-center shrink-0 mt-0.5">
+                    {habit.habitNumber || idx + 1}
+                  </span>
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 whitespace-pre-line break-words leading-snug">
+                      {habit.name}
+                    </div>
+                    {habit.description && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line break-words leading-relaxed">
+                        {habit.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {habits.length === 0 && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+                  Belum ada daftar 7 Habits yang ditambahkan.
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </div>

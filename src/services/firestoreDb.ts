@@ -288,24 +288,36 @@ export async function syncAllTeachersCloud(teachers: TeacherStaff[], includePriv
   try {
     const existingSnap = await getDocs(collection(db, 'teachers'));
     const nextIds = new Set(teachers.map((t) => t.id));
-    const batch = writeBatch(db);
 
+    const ops: Array<(b: ReturnType<typeof writeBatch>) => void> = [];
     existingSnap.forEach((d) => {
       if (!nextIds.has(d.id)) {
-        batch.delete(d.ref);
-        if (includePrivate) {
-          batch.delete(doc(db, 'teachers_private', d.id));
-        }
+        ops.push((b) => {
+          b.delete(d.ref);
+          if (includePrivate) {
+            b.delete(doc(db, 'teachers_private', d.id));
+          }
+        });
       }
     });
 
     teachers.forEach((t) => {
-      batch.set(doc(db, 'teachers', t.id), buildTeacherPublicPayload(t));
-      if (includePrivate) {
-        batch.set(doc(db, 'teachers_private', t.id), buildTeacherPrivatePayload(t));
-      }
+      const pubPayload = buildTeacherPublicPayload(t);
+      const privPayload = includePrivate ? buildTeacherPrivatePayload(t) : null;
+      ops.push((b) => {
+        b.set(doc(db, 'teachers', t.id), pubPayload);
+        if (privPayload) {
+          b.set(doc(db, 'teachers_private', t.id), privPayload);
+        }
+      });
     });
-    await batch.commit();
+
+    const CHUNK_SIZE = 180; // max 360 writes/deletes per batch (< 500 Firestore limit)
+    for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+      const batch = writeBatch(db);
+      ops.slice(i, i + CHUNK_SIZE).forEach((fn) => fn(batch));
+      await batch.commit();
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

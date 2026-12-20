@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { Sparkles } from 'lucide-react';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AppreciationModal } from './components/AppreciationModal';
+import { BackupRestoreModal } from './components/BackupRestoreModal';
 import { BatchReminderModal } from './components/BatchReminderModal';
 import { DailyLogInputModal } from './components/DailyLogInputModal';
 import { EditTeacherModal } from './components/EditTeacherModal';
@@ -105,6 +106,7 @@ import {
   getTeachersUnfilledOnDate,
   normalizeWhatsAppNumber,
 } from './utils/whatsapp';
+import { AppBackupDataPayload } from './utils/backup';
 
 export default function App() {
   const [teachers, setTeachers] = useState<TeacherStaff[]>([]);
@@ -118,8 +120,25 @@ export default function App() {
 
   // Active view
   const [activeTab, setActiveTab] = useState<
-    'home' | 'resume' | 'input' | 'personal' | 'staff' | 'schedule' | 'values' | 'sheets' | 'identity' | 'admins'
+    'home' | 'resume' | 'input' | 'personal' | 'staff' | 'schedule' | 'values' | 'sheets' | 'backup' | 'identity' | 'admins'
   >('home');
+
+  // Sidebar pin preference (defaults to Auto-Hide)
+  const [sidebarPinned, setSidebarPinned] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('avicenna_sidebar_pinned') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('avicenna_sidebar_pinned', String(sidebarPinned));
+    } catch {
+      // ignore storage errors
+    }
+  }, [sidebarPinned]);
 
   // Selected teacher for personal view
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>('');
@@ -136,6 +155,7 @@ export default function App() {
   const [adminModalOpen, setAdminModalOpen] = useState<boolean>(false);
   const [valuesModalOpen, setValuesModalOpen] = useState<boolean>(false);
   const [sheetsModalOpen, setSheetsModalOpen] = useState<boolean>(false);
+  const [backupModalOpen, setBackupModalOpen] = useState<boolean>(false);
   const [identityModalOpen, setIdentityModalOpen] = useState<boolean>(false);
   const [adminsModalOpen, setAdminsModalOpen] = useState<boolean>(false);
   const [editingTeacherTarget, setEditingTeacherTarget] = useState<TeacherStaff | null>(null);
@@ -1100,6 +1120,92 @@ export default function App() {
     showToast('Seluruh data berhasil ditarik dari Master Google Spreadsheet & disimpan ke Cloud!');
   };
 
+  const handleRestoreData = async (
+    payload: AppBackupDataPayload,
+    mode: 'replace' | 'merge_teachers',
+    sourceLabel: string
+  ) => {
+    if (!isAdmin) {
+      throw new Error('Akses ditolak: Restore database hanya dapat dilakukan oleh Admin Utama.');
+    }
+
+    let nextTeachers = teachers;
+    if (payload.teachers !== undefined) {
+      if (mode === 'merge_teachers') {
+        const merged = new Map(teachers.map((t) => [t.id, t]));
+        payload.teachers.forEach((incoming) => {
+          merged.set(incoming.id, incoming);
+        });
+        nextTeachers = Array.from(merged.values());
+      } else {
+        nextTeachers = payload.teachers;
+      }
+    }
+
+    const nextIdentity = payload.schoolIdentity || schoolIdentity;
+    const nextValues = payload.avicennaValues !== undefined ? payload.avicennaValues : avicennaValues;
+    const nextHabits = payload.habits !== undefined ? payload.habits : habits;
+    const nextSettings = payload.settings || settings;
+    const nextAdmins =
+      payload.registeredAdmins !== undefined ? payload.registeredAdmins : registeredAdmins;
+    const nextSheetsConfig = payload.sheetsConfig || sheetsConfig;
+
+    pendingSubmittedLogsRef.current = {};
+
+    setTeachers(nextTeachers);
+    saveTeachers(nextTeachers);
+    setSchoolIdentity(nextIdentity);
+    saveSchoolIdentity(nextIdentity);
+    setAvicennaValues(nextValues);
+    saveAvicennaValues(nextValues);
+    setHabits(nextHabits);
+    saveHabits(nextHabits);
+    setSettings(nextSettings);
+    saveSettings(nextSettings);
+    setRegisteredAdmins(nextAdmins);
+    saveRegisteredAdmins(nextAdmins);
+    if (payload.sheetsConfig) {
+      setSheetsConfig(nextSheetsConfig);
+      saveSheetsConfig(nextSheetsConfig);
+    }
+
+    const hasCloud = isVerifiedGoogleAdmin(undefined, nextAdmins);
+    if (hasCloud) {
+      const cloudTasks: Array<Promise<unknown>> = [
+        syncAllTeachersCloud(nextTeachers, true),
+        saveSchoolIdentityCloud(nextIdentity),
+        syncAvicennaValuesCloud(nextValues),
+        syncHabitsCloud(nextHabits),
+        saveScheduleSettingsCloud(nextSettings),
+        syncRegisteredAdminsCloud(nextAdmins),
+      ];
+      if (payload.sheetsConfig) {
+        cloudTasks.push(saveSheetsConfigCloud(nextSheetsConfig));
+      }
+      await Promise.all(cloudTasks).catch((e) =>
+        console.warn('Cloud push after restore notice:', e)
+      );
+    }
+
+    if (sourceLabel !== 'Master Google Spreadsheet') {
+      await syncMasterSpreadsheetSnapshot(
+        {
+          teachers: nextTeachers,
+          schoolIdentity: nextIdentity,
+          avicennaValues: nextValues,
+          habits: nextHabits,
+          settings: nextSettings,
+          registeredAdmins: nextAdmins,
+        },
+        nextSheetsConfig
+      );
+    }
+
+    showToast(
+      `Restore dari ${sourceLabel} selesai (${nextTeachers.length} guru/staf, ${nextValues.length} nilai, ${nextHabits.length} habits)!`
+    );
+  };
+
   const handleLoginSuccess = async (session: AdminSession) => {
     setAdminSession(session);
     saveAdminSession(session);
@@ -1162,6 +1268,7 @@ export default function App() {
       | 'schedule'
       | 'values'
       | 'sheets'
+      | 'backup'
       | 'identity'
       | 'admins'
   ) => {
@@ -1182,6 +1289,12 @@ export default function App() {
     } else if (tab === 'sheets') {
       if (isAdmin) {
         setSheetsModalOpen(true);
+      } else {
+        setAdminModalOpen(true);
+      }
+    } else if (tab === 'backup') {
+      if (isAdmin) {
+        setBackupModalOpen(true);
       } else {
         setAdminModalOpen(true);
       }
@@ -1212,13 +1325,13 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-4 z-50 bg-slate-900 dark:bg-slate-800 text-white text-xs px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 dark:border-slate-600 flex items-center gap-2 animate-bounce">
+        <div className="fixed top-4 right-4 z-50 bg-slate-900 dark:bg-slate-800 text-white text-xs px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 dark:border-slate-600 flex items-center gap-2 animate-bounce">
           <Sparkles className="w-4 h-4 text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* Top Navbar */}
+      {/* Left Auto-Hide Sidebar Navigation */}
       <Navbar
         activeTab={activeTab}
         setActiveTab={handleTabNavigation}
@@ -1230,10 +1343,18 @@ export default function App() {
         isGoogleCloudAuthed={isGoogleCloudAuthed}
         theme={theme}
         onToggleTheme={toggleTheme}
+        isSidebarPinned={sidebarPinned}
+        onToggleSidebarPin={() => setSidebarPinned((prev) => !prev)}
       />
 
-      {/* Main Content Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {/* Right Content Wrapper offset by collapsed/pinned left sidebar */}
+      <div
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-out ${
+          sidebarPinned ? 'md:pl-[264px]' : 'md:pl-[68px]'
+        }`}
+      >
+        {/* Main Content Viewport */}
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Daily Auto-WA Admin Alert Banner (Working Days Senin-Jumat Only) */}
         {isAdmin &&
           settings.autoReminderDaily &&
@@ -1349,6 +1470,7 @@ export default function App() {
           <span className="text-slate-500 dark:text-slate-400 font-medium">© 2026 @zieridho13</span>
         </div>
       </footer>
+      </div>
 
       {/* MODALS */}
       {/* 1. 100% Appreciation Modal (Video & Gambar) */}
@@ -1505,6 +1627,28 @@ export default function App() {
           onSaveAdmins={handleSaveRegisteredAdmins}
           onCreateDummyAccounts={handleCreateDummyAdminAccounts}
           onClose={() => setAdminsModalOpen(false)}
+        />
+      )}
+
+      {/* 13. Admin-Only Backup & Restore Modal (JSON & Google Spreadsheet) */}
+      {backupModalOpen && isAdmin && (
+        <BackupRestoreModal
+          isAdmin={isAdmin}
+          adminSession={adminSession}
+          teachers={teachers}
+          schoolIdentity={schoolIdentity}
+          avicennaValues={avicennaValues}
+          habits={habits}
+          settings={settings}
+          registeredAdmins={registeredAdmins}
+          sheetsConfig={sheetsConfig}
+          onRestoreData={handleRestoreData}
+          onSaveSheetsConfig={handleSaveSheetsConfig}
+          onOpenSheetsSettings={() => {
+            setBackupModalOpen(false);
+            setSheetsModalOpen(true);
+          }}
+          onClose={() => setBackupModalOpen(false)}
         />
       )}
     </div>
